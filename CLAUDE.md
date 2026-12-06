@@ -163,7 +163,7 @@ Rules:
 
 ## 11. Screens
 
-Look: professional SaaS. Left sidebar (deep ink), light canvas, white cards, one accent colour (indigo), status colours (emerald done, amber pending, rose late). Inter font. Clear empty states. Works on a laptop first and is usable on a phone (trainees may check progress on mobile). App name: **SAP Training Hub** (SAP highlighted; "SCM" kept out of headings) with the Expound Technivo logo (`public/brand/expound-logo.svg`) and name. Trainees get a welcome screen on first visit, a phase-grouped journey with a "next step" card, a stepper and "What to do now" panel on each topic, and a programme guide at `/guide`. Admins see a setup checklist on `/mentor` until content, questions and users are in place.
+Look: professional SaaS. Left sidebar (deep ink), light canvas, white cards, one accent colour (indigo), status colours (emerald done, amber pending, rose late). Inter font. Clear empty states. Works on a laptop first and is usable on a phone (trainees may check progress on mobile). App name: **SAP Training Hub** (SAP highlighted; "SCM" kept out of headings) with the Expound Technivo logo (`public/brand/expound-logo.png` full logo on light backgrounds, `expound-mark.png` on the dark sidebar; favicon `app/icon.png`) and name. Trainees get a welcome screen on first visit, a phase-grouped journey with a "next step" card, a stepper and "What to do now" panel on each topic, and a programme guide at `/guide`. Admins see a setup checklist on `/mentor` until content, questions and users are in place.
 
 Trainee:
 
