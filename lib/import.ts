@@ -1,5 +1,6 @@
 import "server-only";
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { db } from "./db";
 
 export const HEADERS = ["QuestionID", "QuizID", "Level", "Type", "Question", "OptionA", "OptionB", "OptionC", "OptionD", "OptionE", "OptionF", "Correct", "Points", "Justify", "JustifyPoints", "ModelAnswer", "ScoringGuide", "Status"] as const;
@@ -38,11 +39,11 @@ export async function parseAndCheck(buf: Buffer): Promise<{ report: Report; rows
   const errors: Issue[] = [];
   const warnings: Issue[] = [];
   const rows: QRow[] = [];
-  const wb = new ExcelJS.Workbook();
+  let wb: ExcelJS.Workbook;
   try {
-    await wb.xlsx.load(buf as unknown as ExcelJS.Buffer);
+    wb = await loadWorkbook(buf);
   } catch {
-    return { rows, report: empty([{ msg: "Could not read the file. Upload the .xlsx question bank." }]) };
+    return { rows, report: empty([{ msg: "Could not read the file. Save it in Excel as .xlsx (Excel Workbook) and upload again." }]) };
   }
   const ws = wb.getWorksheet("Questions");
   if (!ws) return { rows, report: empty([{ msg: 'Sheet "Questions" not found.' }]) };
@@ -172,6 +173,34 @@ export async function parseAndCheck(buf: Buffer): Promise<{ report: Report; rows
       },
     },
   };
+}
+
+/** Some tools write sheet relationships with absolute targets ("/xl/comments/..."), which exceljs cannot resolve.
+ *  Rewrite them to relative paths; if the file still fails, drop comment/drawing links (not needed for import). */
+async function loadWorkbook(buf: Buffer): Promise<ExcelJS.Workbook> {
+  const fixRels = async (dropComments: boolean) => {
+    const zip = await JSZip.loadAsync(buf);
+    for (const name of Object.keys(zip.files)) {
+      if (!/^xl\/worksheets\/_rels\/[^/]+\.rels$/.test(name)) continue;
+      let x = await zip.file(name)!.async("string");
+      x = x.replace(/Target="\/xl\//g, 'Target="../');
+      if (dropComments) x = x.replace(/<Relationship[^>]*(comments|vmlDrawing|threadedComment)[^>]*\/>/gi, "");
+      zip.file(name, x);
+    }
+    return zip.generateAsync({ type: "nodebuffer" });
+  };
+  const attempts: (() => Promise<Buffer>)[] = [async () => buf, () => fixRels(false), () => fixRels(true)];
+  let last: unknown;
+  for (const get of attempts) {
+    try {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load((await get()) as unknown as ExcelJS.Buffer);
+      return wb;
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
 }
 
 function empty(errors: Issue[]): Report {
