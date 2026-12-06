@@ -29,8 +29,10 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
         left join topic_status s on s.topic_id = q.topic_id and s.user_id = ${id}
         where (q.active and s.status in ('prove','done')) or qa.user_id is not null
         order by tp.seq, q.seq`,
-    sql`select a.id, a.status, a.started_at, a.submitted_at, a.total_points, a.auto_points, a.max_points, q.title
-        from attempts a join quizzes q on q.id = a.quiz_id where a.user_id = ${id} order by a.started_at desc`,
+    sql`select a.id, a.status, a.started_at, a.submitted_at, a.total_points, a.auto_points, a.max_points, q.title,
+          (a.status = 'graded' and a.id = (select g.id from attempts g where g.user_id = a.user_id and g.quiz_id = a.quiz_id and g.status = 'graded'
+            order by g.submitted_at desc nulls last, g.started_at desc limit 1)) as counts
+        from attempts a join quizzes q on q.id = a.quiz_id join topics t on t.id = q.topic_id where a.user_id = ${id} order by t.seq, q.seq, a.started_at desc`,
     sql`select m.topic_id, m.title, mp.done_at, mp.takeaway from material_progress mp join materials m on m.id = mp.material_id
         where mp.user_id = ${id} and m.type = 'video' order by mp.done_at desc`,
   ]);
@@ -119,7 +121,8 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3">Attempts</h2>
+        <h2 className="mb-1">Attempts</h2>
+        <p className="muted mb-3">All attempts are kept. For each quiz the latest graded attempt is the one that counts.</p>
         {attempts.length === 0 ? <Empty title="No attempts yet" /> : (
           <div className="card overflow-x-auto">
             <table className="table">
@@ -130,7 +133,7 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
                     <td>{a.title}</td>
                     <td className="whitespace-nowrap text-xs">{fmtDateTime(a.started_at)}</td>
                     <td className="whitespace-nowrap text-xs">{fmtDateTime(a.submitted_at)}</td>
-                    <td><StatusBadge status={a.status} /></td>
+                    <td><StatusBadge status={a.status} />{a.counts && <span className="badge-indigo ml-1.5">Counts</span>}</td>
                     <td className="whitespace-nowrap">
                       {a.status === "graded" ? `${fmtNum(num(a.total_points))}/${fmtNum(num(a.max_points))} (${pct(num(a.total_points), num(a.max_points))})`
                         : a.status === "submitted" ? <span className="text-slate-500">Auto {fmtNum(num(a.auto_points))}/{fmtNum(num(a.max_points))}</span> : "–"}

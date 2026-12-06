@@ -3,7 +3,7 @@ import { db } from "./db";
 export type TopicState = "locked" | "not_started" | "learn" | "prove" | "done";
 
 export type PathTopic = {
-  id: string; title: string; seq: number; phase: string | null; description: string | null;
+  id: string; title: string; seq: number; phase: string | null; description: string | null; prove_brief: string | null;
   prerequisites: string[]; activePrereqs: { id: string; title: string; done: boolean }[];
   learn_days: number | null; prove_days: number | null;
   state: TopicState; started_at: string | null; learn_done_at: string | null; done_at: string | null; mentor_note: string | null;
@@ -13,7 +13,7 @@ export type PathTopic = {
 export async function loadPath(userId: string): Promise<PathTopic[]> {
   const sql = db();
   const [topics, statuses, mats] = await Promise.all([
-    sql`select id, title, seq, phase, description, prerequisites, learn_days, prove_days from topics where active order by seq, id`,
+    sql`select id, title, seq, phase, description, prove_brief, prerequisites, learn_days, prove_days from topics where active order by seq, id`,
     sql`select topic_id, status, started_at, learn_done_at, done_at, mentor_note from topic_status where user_id = ${userId}`,
     sql`select m.topic_id, m.type, (mp.material_id is not null) as done, mp.done_at
         from materials m left join material_progress mp on mp.material_id = m.id and mp.user_id = ${userId}
@@ -32,7 +32,7 @@ export async function loadPath(userId: string): Promise<PathTopic[]> {
     const doneDates = ms.filter((m) => m.done).map((m) => new Date(m.done_at).getTime());
     const last = Math.max(s ? new Date(s.started_at).getTime() : 0, ...doneDates, 0);
     return {
-      id: t.id, title: t.title, seq: t.seq, phase: t.phase, description: t.description,
+      id: t.id, title: t.title, seq: t.seq, phase: t.phase, description: t.description, prove_brief: t.prove_brief,
       prerequisites: t.prerequisites, activePrereqs, learn_days: t.learn_days, prove_days: t.prove_days,
       state: (s ? s.status : locked ? "locked" : "not_started") as TopicState,
       started_at: s?.started_at ?? null, learn_done_at: s?.learn_done_at ?? null, done_at: s?.done_at ?? null, mentor_note: s?.mentor_note ?? null,

@@ -59,6 +59,7 @@ export async function sweepExpired() {
 export type QuizState =
   | { kind: "unavailable" }
   | { kind: "request"; retake: boolean }
+  | { kind: "order_locked"; after: string }
   | { kind: "waiting" }
   | { kind: "start"; retake: boolean }
   | { kind: "resume"; attemptId: string }
@@ -82,6 +83,8 @@ export async function traineeQuizzes(userId: string, topicId: string): Promise<T
     sql`select a.id, a.quiz_id, a.status, a.total_points, a.max_points, a.feedback, a.started_at from attempts a
         join quizzes q on q.id = a.quiz_id where a.user_id = ${userId} and q.topic_id = ${topicId} order by a.started_at desc`,
   ]);
+  let prevTitle: string | null = null;
+  let prevSubmitted = true;
   return quizzes.map((q) => {
     const acc = access.find((a) => a.quiz_id === q.id);
     const mine = attempts.filter((a) => a.quiz_id === q.id);
@@ -98,7 +101,10 @@ export async function traineeQuizzes(userId: string, topicId: string): Promise<T
     else if (acc?.status === "requested") state = { kind: "waiting" };
     else if (latest?.status === "submitted") state = { kind: "submitted" };
     else if (latest?.status === "graded") state = { kind: "graded", score: num(latest.total_points), max: num(latest.max_points), feedback: latest.feedback };
+    else if (!prevSubmitted && prevTitle) state = { kind: "order_locked", after: prevTitle };
     else state = { kind: "request", retake: used > 0 };
+    prevSubmitted = mine.some((a) => a.status === "submitted" || a.status === "graded");
+    prevTitle = q.title;
     return {
       id: q.id, title: q.title, covers: q.covers, questions: q.draw_basic + q.draw_advanced, time_limit_min: q.time_limit_min,
       state, lastGraded, attemptsUsed: used,

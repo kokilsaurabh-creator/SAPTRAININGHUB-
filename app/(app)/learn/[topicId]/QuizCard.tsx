@@ -29,6 +29,10 @@ export default function QuizCard({ q, canAct }: { q: TraineeQuiz; canAct: boolea
     case "request":
       right = canAct ? <button className="btn-primary btn-sm" disabled={pending} onClick={doRequest}>{pending ? "Sending…" : st.retake ? "Request retake" : "Request quiz"}</button> : null;
       break;
+    case "order_locked":
+      right = <span className="badge-slate">Locked</span>;
+      note = `Opens after you submit ${st.after}.`;
+      break;
     case "waiting":
       right = <span className="badge-amber">Waiting for mentor</span>;
       break;
@@ -61,7 +65,7 @@ export default function QuizCard({ q, canAct }: { q: TraineeQuiz; canAct: boolea
       </div>
       {note && <div className="mt-1 text-xs text-slate-500">{note}</div>}
       {q.lastGraded && st.kind !== "graded" && (
-        <div className="mt-1 text-xs text-slate-500">Last graded score: {score(q.lastGraded.score, q.lastGraded.max)}</div>
+        <div className="mt-1 text-xs text-slate-500">Score that counts (latest graded): {score(q.lastGraded.score, q.lastGraded.max)}</div>
       )}
       {st.kind === "graded" && st.feedback && (
         <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600"><span className="text-xs font-medium text-slate-400">Mentor feedback: </span>{st.feedback}</div>
@@ -80,6 +84,7 @@ export default function QuizCard({ q, canAct }: { q: TraineeQuiz; canAct: boolea
             <ul className="list-disc space-y-1 pl-5">
               <li>Answer on your own. Do <b>not</b> use AI tools, search or other people for answers.</li>
               <li>Answers save automatically. You can move between questions before submitting.</li>
+              <li>Questions with a <b>Why?</b> box need a short reason (at least 10 characters) before you can submit.</li>
               <li>After you submit, your mentor reviews the paper and shares the result.</li>
             </ul>
           </div>

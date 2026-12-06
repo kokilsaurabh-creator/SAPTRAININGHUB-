@@ -93,8 +93,9 @@ Access (replaces the quiz link register):
 
 1. In Prove, the trainee clicks **Request quiz** → `quiz_access.status = requested`.
 2. Mentor clicks **Unlock** → `status = unlocked`, `attempts_allowed += 1`.
-3. Trainee can start when `attempts_used < attempts_allowed` and there is no open attempt. Retake = mentor unlocks again (after remediation). Each retake draws a fresh paper.
-4. A quiz is shown as "Not available yet" if inactive or if its active pool has fewer questions per level than it draws.
+3. Trainee can start when `attempts_used < attempts_allowed` and there is no open attempt. Retake = mentor grants a retake for that quiz (Unlock again, after remediation). Each retake draws a fresh paper.
+4. Quiz order: within a topic (by `seq`), a trainee can request quiz N only after quiz N-1 has been submitted (status `submitted` or `graded`); until then it shows "Locked – opens after you submit …". Staff can unlock any quiz out of order.
+5. A quiz is shown as "Not available yet" if inactive or if its active pool has fewer questions per level than it draws.
 
 Drawing (on Start):
 
@@ -106,6 +107,7 @@ Taking:
 
 - One question per screen, a navigator grid showing answered and unanswered, Previous/Next, autosave on every change (debounce text), a visible countdown when timed, and a custom confirm dialog on Submit (never `window.confirm`).
 - Single = radio; Multi = checkboxes ("Select all that apply"); Written = textarea; questions with `justify` add a one-line "Why?" box (max 200 characters).
+- The "Why?" box is **required** (min 10 characters). The navigator marks a question unfinished until it is answered and, where present, its reason is filled. Submit is blocked (client and server) while any reason is missing; only the timer's automatic submit at zero and `sweepExpired()` bypass this.
 - Server rejects saves after `deadline_at + 60 s`. At zero the client submits. Any in-progress attempt past `deadline_at + 2 min` is submitted automatically by a `sweepExpired()` call on page loads of trainee and mentor screens (no cron).
 - Copy/paste is not blocked; the rules (no AI for answers) are shown on the start screen.
 
@@ -118,6 +120,7 @@ Marking:
 - Results are **not shown automatically**: the trainee sees "Submitted – your mentor will share the result" until a mentor **finalises** the attempt (`status = graded`, `total_points`, `reviewed_by`, `reviewed_at`, optional feedback). An attempt with only choice questions still needs one click on Finalise.
 - After grading the trainee sees total score, max, percentage and mentor feedback only. Never correct answers or per-question marks (answers are discussed in the doubt session after the final attempt).
 - `pass_pct` is stored but not shown to trainees (pass marks not decided).
+- Retakes: for each trainee and quiz, the **latest graded attempt counts** (shown as "Counts" to staff, in the trainee's results and in the export). All attempts stay visible to staff.
 
 ## 9. Question import (Admin → Import questions)
 
@@ -150,7 +153,7 @@ Look: professional SaaS. Left sidebar (deep ink), light canvas, white cards, one
 Trainee:
 
 - `/learn` – greeting, "Continue where you left off" card (current topic, segment, next action), small stats (topics done, videos watched, quizzes graded), topic cards with status badge (Locked / Not started / Learn / Prove / Done), progress bar and prerequisites shown on locked cards.
-- `/learn/[topicId]` – description, prerequisites, Learn list grouped by type with Open / Mark as done / takeaway, Finish Learn button, Prove section with each quiz's state: Request quiz → Waiting for mentor → Start (shows question count and time limit) → Resume → Submitted → Score (graded) → Retake available.
+- `/learn/[topicId]` – description, prerequisites, a **Prove brief** card (from Start, above Learn) when the topic has one, Learn list grouped by type with Open / Mark as done / takeaway, Finish Learn button, Prove section with each quiz's state: Request quiz → Waiting for mentor → Start (shows question count and time limit) → Resume → Submitted → Score (graded) → Retake available; a quiz whose predecessor is not yet submitted shows Locked.
 - `/quiz/[attemptId]` – the quiz runner (section 8).
 - `/results` – own attempts: quiz, date, status, score once graded, feedback.
 - `/account` – change password (forced on first login).
@@ -158,10 +161,10 @@ Trainee:
 Mentor and admin:
 
 - `/mentor` – tiles (active trainees, quiz requests, attempts to finalise, trainees running late); tables: quiz requests with inline Unlock, attempts to review/finalise, trainees with current topic, segment and days in segment vs target.
-- `/mentor/trainees` and `/mentor/trainees/[id]` – topic statuses (move to Prove, mark done with note), quiz access (unlock / grant retake), attempts, videos watched with takeaways.
+- `/mentor/trainees` and `/mentor/trainees/[id]` – topic statuses (move to Prove, mark done with note), quiz access (unlock / grant retake), attempts (all kept; the latest graded per quiz marked "Counts"), videos watched with takeaways.
 - `/mentor/review/[attemptId]` – each item with question, options marked trainee-selected and correct, auto marks; inputs for written and justify marks with the model answer and scoring guide shown; feedback; Save draft and Finalise.
 - `/admin/users` – list, add (code, name, email, role, mentor, joined on, temporary password), reset password, deactivate/reactivate.
-- `/admin/content` – topics (add/edit: id, title, seq, phase, prerequisites, description, target days, active) and per topic its materials (add/edit/reorder/deactivate; type, title, SharePoint link, minutes; Test link opens in a new tab; hint "SharePoint → Share → Copy link").
+- `/admin/content` – topics (add/edit: id, title, seq, phase, prerequisites, description, Prove brief (multi-line, column `topics.prove_brief`), target days, active) and per topic its materials (add/edit/reorder/deactivate; type, title, SharePoint link, minutes; Test link opens in a new tab; hint "SharePoint → Share → Copy link").
 - `/admin/quizzes` – add/edit quiz settings (id, topic, seq, title, covers, draw basic/advanced, time limit, pass %, active) with live pool counts per level and an availability badge.
 - `/admin/import` – question import (section 9) and the import history.
 - Export (staff): `/api/export` downloads an .xlsx of attempts (trainee code, name, topic, quiz, started, submitted, status, score, max, %, reviewer, feedback) and a second sheet of topic progress.

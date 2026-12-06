@@ -1,7 +1,7 @@
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { saveTopic } from "../actions";
 
-export type Topic = { id: string; title: string; seq: number; phase: string | null; prerequisites: string[]; description: string | null; learn_days: number | null; prove_days: number | null; active: boolean };
+export type Topic = { id: string; title: string; seq: number; phase: string | null; prerequisites: string[]; description: string | null; prove_brief: string | null; learn_days: number | null; prove_days: number | null; active: boolean };
 
 export default function TopicForm({ topic, all }: { topic?: Topic; all: { id: string; title: string }[] }) {
   return (
@@ -26,6 +26,10 @@ export default function TopicForm({ topic, all }: { topic?: Topic; all: { id: st
         <div className="sm:col-span-6">
           <label className="label">Description</label>
           <textarea name="description" rows={2} className="input" defaultValue={topic?.description ?? ""} />
+        </div>
+        <div className="sm:col-span-6">
+          <label className="label">Prove brief (shown to the trainee from Start – what they will present)</label>
+          <textarea name="prove_brief" rows={5} className="input" defaultValue={topic?.prove_brief ?? ""} placeholder={"Scenario the senior (client) will give…\nWhat to cover in the presentation…\nWhat to demo live in the tenant…"} />
         </div>
         <div className="sm:col-span-4">
           <span className="label">Prerequisites</span>

@@ -19,7 +19,9 @@ export async function GET() {
   const sql = db();
   const [attempts, progress] = await Promise.all([
     sql`select u.code, u.name, t.id as topic_id, t.title as topic, q.id as quiz_id, q.title as quiz, a.started_at, a.submitted_at, a.status,
-          a.total_points, a.auto_points, a.max_points, r.name as reviewer, a.feedback
+          a.total_points, a.auto_points, a.max_points, r.name as reviewer, a.feedback,
+          (a.status = 'graded' and a.id = (select g.id from attempts g where g.user_id = a.user_id and g.quiz_id = a.quiz_id and g.status = 'graded'
+            order by g.submitted_at desc nulls last, g.started_at desc limit 1)) as counts
         from attempts a join users u on u.id = a.user_id join quizzes q on q.id = a.quiz_id join topics t on t.id = q.topic_id
         left join users r on r.id = a.reviewed_by order by u.code, t.seq, q.seq, a.started_at`,
     sql`select u.code, u.name, m.name as mentor, t.id as topic_id, t.title as topic, s.status, s.started_at, s.learn_done_at, s.done_at,
@@ -42,6 +44,7 @@ export async function GET() {
     { header: "Started (IST)", key: "started", width: 18, style: { numFmt: "d mmm yyyy hh:mm" } },
     { header: "Submitted (IST)", key: "submitted", width: 18, style: { numFmt: "d mmm yyyy hh:mm" } },
     { header: "Status", key: "status", width: 12 },
+    { header: "Counts", key: "counts", width: 8 },
     { header: "Score", key: "score", width: 9 },
     { header: "Max", key: "max", width: 8 },
     { header: "%", key: "pct", width: 8, style: { numFmt: "0.0" } },
@@ -56,7 +59,7 @@ export async function GET() {
       code: a.code, name: a.name, topic: `${a.topic_id} ${a.topic}`, quiz: a.quiz,
       started: ist(a.started_at), submitted: ist(a.submitted_at),
       status: a.status === "in_progress" ? "In progress" : graded ? "Graded" : "Submitted",
-      score, max, pct: graded && max ? Math.round((score! / max) * 1000) / 10 : null,
+      counts: a.counts ? "Yes" : "", score, max, pct: graded && max ? Math.round((score! / max) * 1000) / 10 : null,
       reviewer: a.reviewer, feedback: a.feedback,
     });
   }

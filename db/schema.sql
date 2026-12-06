@@ -25,6 +25,7 @@ create table if not exists topics (
   phase         text,
   prerequisites text[] not null default '{}',
   description   text,
+  prove_brief   text,                                  -- what the trainee presents (shown from Start)
   learn_days    int,
   prove_days    int,
   active        boolean not null default true
@@ -71,6 +72,8 @@ create table if not exists questions (
   updated_at     timestamptz not null default now()
 );
 create index if not exists questions_draw_idx on questions (quiz_id, level, status);
+
+alter table topics add column if not exists prove_brief text;
 
 -- Trainee progress
 create table if not exists topic_status (

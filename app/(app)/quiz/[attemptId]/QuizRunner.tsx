@@ -14,7 +14,10 @@ export type RunnerItem = {
 type Ans = { selected: string[]; written: string; justify: string };
 type SaveState = "idle" | "saving" | "saved" | "error";
 
+export const JUSTIFY_MIN = 10;
 const answered = (it: RunnerItem, a: Ans) => (it.q.type === "written" ? a.written.trim().length > 0 : a.selected.length > 0);
+const reasonMissing = (it: RunnerItem, a: Ans) => it.q.justify && a.justify.trim().length < JUSTIFY_MIN;
+const finished = (it: RunnerItem, a: Ans) => answered(it, a) && !reasonMissing(it, a);
 
 function fmtClock(ms: number) {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -75,7 +78,8 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
   const doSubmit = useCallback(() => {
     startSubmit(async () => {
       await flush();
-      await submitQuiz(attemptId);
+      const r = await submitQuiz(attemptId);
+      if (r?.error) { setSave("error"); setSaveErr(r.error); setConfirm(false); }
     });
   }, [attemptId, flush]);
 
@@ -100,6 +104,8 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
   const it = items[idx];
   const a = answers[it.position];
   const unanswered = items.filter((i) => !answered(i, answers[i.position])).length;
+  const missingReasons = items.map((i, k) => (reasonMissing(i, answers[i.position]) ? k + 1 : 0)).filter(Boolean);
+  const unfinished = items.filter((i) => !finished(i, answers[i.position])).length;
   const basicCount = items.filter((i) => i.q.level === "basic").length;
   const timeUp = left !== null && left <= 0;
 
@@ -109,7 +115,7 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
         <div className="min-w-0">
           <div className="truncate font-semibold text-slate-900">{title}</div>
           <div className="text-xs text-slate-500">
-            {items.length - unanswered}/{items.length} answered ·{" "}
+            {items.length - unfinished}/{items.length} complete ·{" "}
             {save === "saving" ? "Saving…" : save === "saved" ? <span className="text-emerald-600">All changes saved</span> : save === "error" ? <span className="text-rose-600">{saveErr}</span> : "Answers save automatically"}
           </div>
         </div>
@@ -168,7 +174,7 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
 
           {it.q.justify && (
             <div className="mt-4">
-              <label className="label">Why? (one line, max 200 characters)</label>
+              <label className="label">Why? <span className="text-rose-600">*</span> (required, {JUSTIFY_MIN}–200 characters)</label>
               <input
                 className="input"
                 maxLength={200}
@@ -177,7 +183,10 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
                 onChange={(e) => update(it.position, { justify: e.target.value }, true)}
                 placeholder="Give your reason"
               />
-              <div className="mt-1 text-right text-xs text-slate-400">{a.justify.length}/200</div>
+              <div className="mt-1 flex justify-between text-xs">
+                <span className={a.justify.trim().length < JUSTIFY_MIN ? "text-amber-600" : "text-emerald-600"}>{a.justify.trim().length < JUSTIFY_MIN ? `Give your reason – at least ${JUSTIFY_MIN} characters` : "Reason recorded"}</span>
+                <span className="text-slate-400">{a.justify.length}/200</span>
+              </div>
             </div>
           )}
 
@@ -200,7 +209,7 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
                 <div className="grid grid-cols-8 gap-1.5 lg:grid-cols-5">
                   {items.slice(from as number, to as number).map((q, k) => {
                     const i = (from as number) + k;
-                    const done = answered(q, answers[q.position]);
+                    const done = finished(q, answers[q.position]);
                     return (
                       <button
                         key={q.position}
@@ -216,14 +225,22 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
             ) : null,
           )}
           <div className="mt-2 flex gap-3 text-[11px] text-slate-500">
-            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-indigo-600" />Answered</span>
-            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-slate-200" />Not answered</span>
+            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-indigo-600" />Complete</span>
+            <span className="flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-sm bg-slate-200" />Unfinished</span>
           </div>
         </aside>
       </div>
 
       <ConfirmDialog
-        open={confirm}
+        open={confirm && missingReasons.length > 0}
+        title="Reasons still needed"
+        confirmLabel={`Go to question ${missingReasons[0] ?? ""}`}
+        onCancel={() => setConfirm(false)}
+        onConfirm={() => { setIdx((missingReasons[0] ?? 1) - 1); setConfirm(false); }}
+        body={<p>Every question with a <b>Why?</b> box needs a reason of at least {JUSTIFY_MIN} characters before you can submit. Missing on question{missingReasons.length > 1 ? "s" : ""} {missingReasons.join(", ")}.</p>}
+      />
+      <ConfirmDialog
+        open={confirm && missingReasons.length === 0}
         title="Submit your answers?"
         confirmLabel="Submit"
         busy={submitting}

@@ -91,19 +91,20 @@ export async function saveTopic(originalId: string | null, fd: FormData) {
     const vals = {
       phase: optStr(fd, "phase"),
       description: optStr(fd, "description"),
+      brief: (String(fd.get("prove_brief") ?? "").replace(/\r\n/g, "\n").trim() || null),
       learn: optInt(fd, "learn_days", "Learn days", 1),
       prove: optInt(fd, "prove_days", "Prove days", 1),
       active: bool(fd, "active"),
     };
     if (originalId) {
       await sql`update topics set title = ${title}, seq = ${seq}, phase = ${vals.phase}, prerequisites = ${prereqs}::text[],
-        description = ${vals.description}, learn_days = ${vals.learn}, prove_days = ${vals.prove}, active = ${vals.active}
+        description = ${vals.description}, prove_brief = ${vals.brief}, learn_days = ${vals.learn}, prove_days = ${vals.prove}, active = ${vals.active}
         where id = ${originalId}`;
     } else {
       const exists = await sql`select 1 from topics where id = ${id}`;
       if (exists.length) throw new UserError(`Topic ${id} already exists.`);
-      await sql`insert into topics (id, title, seq, phase, prerequisites, description, learn_days, prove_days, active)
-        values (${id}, ${title}, ${seq}, ${vals.phase}, ${prereqs}::text[], ${vals.description}, ${vals.learn}, ${vals.prove}, ${vals.active})`;
+      await sql`insert into topics (id, title, seq, phase, prerequisites, description, prove_brief, learn_days, prove_days, active)
+        values (${id}, ${title}, ${seq}, ${vals.phase}, ${prereqs}::text[], ${vals.description}, ${vals.brief}, ${vals.learn}, ${vals.prove}, ${vals.active})`;
     }
     refresh();
     return originalId ? "Topic saved." : `Topic ${id} added.`;

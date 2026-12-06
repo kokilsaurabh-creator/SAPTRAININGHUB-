@@ -13,6 +13,11 @@ export async function requestQuiz(quizId: string) {
     const [q] = await sql`select q.id from quizzes q join topic_status s on s.topic_id = q.topic_id and s.user_id = ${u.id}
       where q.id = ${quizId} and q.active and s.status in ('prove','done')`;
     if (!q) throw new UserError("Finish Learn for this topic first.");
+    const [prev] = await sql`select p.id, p.title,
+        exists (select 1 from attempts a where a.user_id = ${u.id} and a.quiz_id = p.id and a.status in ('submitted','graded')) as submitted
+      from quizzes q join quizzes p on p.topic_id = q.topic_id and p.active and (p.seq, p.id) < (q.seq, q.id)
+      where q.id = ${quizId} order by p.seq desc, p.id desc limit 1`;
+    if (prev && !prev.submitted) throw new UserError(`Submit ${prev.title} first.`);
     await sql`insert into quiz_access (user_id, quiz_id, status, attempts_allowed, requested_at)
       values (${u.id}, ${quizId}, 'requested', 0, now())
       on conflict (user_id, quiz_id) do update set status = 'requested', requested_at = now()`;
@@ -70,8 +75,14 @@ export async function saveAnswer(attemptId: string, position: number, answer: { 
 export async function submitQuiz(attemptId: string) {
   const u = await requireAction(TRAINEE);
   const sql = db();
-  const [a] = await sql`select id, status from attempts where id = ${attemptId} and user_id = ${u.id}`;
+  const [a] = await sql`select id, status, (deadline_at is not null and now() >= deadline_at - interval '5 seconds') as time_up
+    from attempts where id = ${attemptId} and user_id = ${u.id}`;
   if (!a) return { error: "Attempt not found." };
+  if (a.status === "in_progress" && !a.time_up) {
+    const missing = await sql`select position from attempt_items where attempt_id = ${attemptId}
+      and (snapshot->>'justify')::boolean and length(trim(coalesce(justify_text, ''))) < 10 order by position`;
+    if (missing.length) return { error: `Give a reason (at least 10 characters) for question ${missing.map((m) => m.position).join(", ")}.` };
+  }
   if (a.status === "in_progress") await submitAttempt(attemptId);
   refresh();
   redirect(`/quiz/${attemptId}`);

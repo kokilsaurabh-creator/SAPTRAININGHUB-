@@ -95,6 +95,19 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
         </div>
       )}
 
+      {started && t.prove_brief && (
+        <section className="mb-8 overflow-hidden rounded-xl border border-indigo-200 bg-white shadow-sm">
+          <div className="flex items-center gap-3 border-b border-indigo-100 bg-indigo-50 px-5 py-3">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white"><Icon name="present" className="h-4 w-4" /></span>
+            <div>
+              <h2 className="text-base">Prove brief</h2>
+              <p className="text-xs text-indigo-700">What you will present at the end of this topic – keep it in mind while you learn.</p>
+            </div>
+          </div>
+          <div className="whitespace-pre-wrap px-5 py-4 text-sm leading-relaxed text-slate-700">{t.prove_brief}</div>
+        </section>
+      )}
+
       <section className="mb-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
