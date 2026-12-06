@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   import: "M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3",
   export: "M12 15V3m0 0L8 7m4-4 4 4M4 17v3h16v-3",
   perf: "M3 17l6-6 4 4 8-8",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V13M12 16.5h.01",
   guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z",
 };
 
@@ -54,7 +55,7 @@ export default function Sidebar({ role, name, code, logout }: { role: string; na
             }]
           : []),
         { title: "Segments", items: [{ href: "#", label: "Performance", icon: "perf", disabled: true, note: "Coming soon" }] },
-        { items: [{ href: "/guide", label: "Programme guide", icon: "guide" }, { href: "/account", label: "Account", icon: "account" }] },
+        { items: [{ href: "/help", label: "Help", icon: "help" }, { href: "/guide", label: "Programme guide", icon: "guide" }, { href: "/account", label: "Account", icon: "account" }] },
       ]
     : [
         {
@@ -62,6 +63,7 @@ export default function Sidebar({ role, name, code, logout }: { role: string; na
             { href: "/learn", label: "My journey", icon: "path" },
             { href: "/results", label: "My results", icon: "results" },
             { href: "/guide", label: "Programme guide", icon: "guide" },
+            { href: "/help", label: "Help", icon: "help" },
             { href: "/account", label: "Account", icon: "account" },
           ],
         },

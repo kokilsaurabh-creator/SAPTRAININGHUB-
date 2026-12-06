@@ -101,7 +101,7 @@ Access (replaces the quiz link register):
 
 1. In Prove, the trainee clicks **Request quiz** → `quiz_access.status = requested`.
 2. Mentor clicks **Unlock** → `status = unlocked`, `attempts_allowed += 1`.
-3. Trainee can start when `attempts_used < attempts_allowed` and there is no open attempt. Retake = mentor grants a retake for that quiz (Unlock again, after remediation). Each retake draws a fresh paper.
+3. Trainee can start when `attempts_used < attempts_allowed` and there is no open attempt. Retake = mentor grants a retake for that quiz (Unlock again, after remediation). Each retake draws a fresh paper. A mentor can grant one retake per quiz; a second retake needs an admin.
 4. Quiz order: within a topic (by `seq`), a trainee can request quiz N only after quiz N-1 has been submitted (status `submitted` or `graded`); until then it shows "Locked – opens after you submit …". Staff can unlock any quiz out of order.
 5. A quiz is shown as "Not available yet" if inactive or if its active pool has fewer questions per level than it draws.
 
@@ -186,6 +186,13 @@ Mentor and admin:
 5. **Quiz engine**: request → unlock → start → autosave → timer → submit → auto-mark; sweepExpired. Check: two trainees get different papers; a trainee's browser payload contains no correct answers (inspect the network response).
 6. **Mentor**: overview, trainee detail, review and finalise, results release, retake.
 7. **Export and polish**: export, empty states, loading states, mobile check, "Performance – coming soon" nav item.
+
+### User guides (`/help`)
+
+- `/help` shows the Trainee Guide to trainees and the Mentor Guide to mentors and admins (admins also get an Admin tab). Linked in the sidebar. "Download PDF" opens `/help-print/<guide>` (print-friendly, browser print to PDF).
+- Guide text lives in `content/guide/trainee.md`, `mentor.md`, `admin.md` (markdown, editable without code; `## ` headings build the contents list). Screenshots are in `public/guide/`.
+- `npm run guide:screens` (app running locally; needs Playwright with Chromium) seeds demo data (`scripts/guide-demo.mjs`: DEMO-* users, topic DEMO-1, quizzes DEMO-Q1/Q2), captures the screenshots as each demo role and removes the demo data again. Never capture real users.
+- Do not add a route-group `loading.tsx` under `app/(app)`: with it, pages opened directly did not update after a server action.
 
 ## 13. Out of scope for v1
 

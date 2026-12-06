@@ -42,3 +42,34 @@
   .muted { @apply text-sm text-slate-500; }
   .link { @apply text-indigo-600 hover:text-indigo-800 hover:underline; }
 }
+
+/* In-app user guides (rendered from /content/guide/*.md) */
+@layer components {
+  .guide { @apply text-[15px] leading-relaxed text-slate-700; }
+  .guide h1 { @apply mb-2 text-2xl font-semibold text-slate-900; }
+  .guide h2 { @apply mt-10 mb-3 scroll-mt-24 border-t border-slate-200 pt-8 text-xl font-semibold text-slate-900; }
+  .guide h2:first-of-type { @apply mt-6; }
+  .guide h3 { @apply mt-6 mb-2 font-semibold text-slate-900; }
+  .guide p { @apply my-3; }
+  .guide ul { @apply my-3 list-disc space-y-1.5 pl-6; }
+  .guide ol { @apply my-3 list-decimal space-y-3 pl-6; }
+  .guide li::marker { @apply font-semibold text-indigo-600; }
+  .guide strong { @apply font-semibold text-slate-900; }
+  .guide a { @apply text-indigo-600 underline-offset-2 hover:underline; }
+  .guide code { @apply rounded bg-slate-100 px-1.5 py-0.5 text-[13px] text-slate-800; }
+  .guide blockquote { @apply my-4 rounded-lg border-l-4 border-sky-400 bg-sky-50 px-4 py-3 text-sm text-sky-900; }
+  .guide blockquote p { @apply my-0; }
+  .guide table { @apply my-4 w-full overflow-hidden rounded-lg border border-slate-200 text-sm; }
+  .guide th { @apply bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .guide td { @apply border-t border-slate-100 px-3 py-2 align-top; }
+  .guide img { @apply mt-3 mb-1 block w-full max-w-3xl rounded-lg border border-slate-200 shadow-sm; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  .guide h2 { break-before: auto; break-after: avoid; }
+  .guide img, .guide table, .guide li { break-inside: avoid; }
+  .guide img { max-width: 100%; box-shadow: none; }
+  body { background: #fff; }
+  @page { margin: 16mm 14mm; }
+}

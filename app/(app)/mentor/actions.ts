@@ -22,6 +22,7 @@ export async function unlockQuiz(userId: string, quizId: string) {
         (select count(*)::int from attempts where user_id = ${userId} and quiz_id = ${quizId}) as used
       from (select 1) x left join quiz_access qa on qa.user_id = ${userId} and qa.quiz_id = ${quizId}`;
     if (st.allowed > st.used) throw new UserError("Already unlocked – the trainee can start now.");
+    if (me.role === "mentor" && st.used >= 2) throw new UserError("A second retake needs an admin. Ask an admin to grant it.");
     await sql`insert into quiz_access (user_id, quiz_id, status, attempts_allowed, unlocked_at, unlocked_by)
       values (${userId}, ${quizId}, 'unlocked', ${st.used + 1}, now(), ${me.id})
       on conflict (user_id, quiz_id) do update set status = 'unlocked', attempts_allowed = ${st.used + 1},
