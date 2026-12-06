@@ -1,0 +1,100 @@
+import ExcelJS from "exceljs";
+import { getCurrentUser, isStaff } from "@/lib/auth";
+import { db, num } from "@/lib/db";
+import { sweepExpired } from "@/lib/quiz";
+
+export const dynamic = "force-dynamic";
+
+const ist = (d: string | Date | null) => {
+  if (!d) return null;
+  // Shift to IST wall-clock so Excel shows Indian time.
+  return new Date(new Date(d).getTime() + 330 * 60000);
+};
+
+export async function GET() {
+  const u = await getCurrentUser();
+  if (!u) return Response.json({ error: "Not signed in" }, { status: 401 });
+  if (!isStaff(u) || u.must_change_password) return Response.json({ error: "Not allowed" }, { status: 403 });
+  await sweepExpired();
+  const sql = db();
+  const [attempts, progress] = await Promise.all([
+    sql`select u.code, u.name, t.id as topic_id, t.title as topic, q.id as quiz_id, q.title as quiz, a.started_at, a.submitted_at, a.status,
+          a.total_points, a.auto_points, a.max_points, r.name as reviewer, a.feedback
+        from attempts a join users u on u.id = a.user_id join quizzes q on q.id = a.quiz_id join topics t on t.id = q.topic_id
+        left join users r on r.id = a.reviewed_by order by u.code, t.seq, q.seq, a.started_at`,
+    sql`select u.code, u.name, m.name as mentor, t.id as topic_id, t.title as topic, s.status, s.started_at, s.learn_done_at, s.done_at,
+          d.name as done_by, s.mentor_note
+        from topic_status s join users u on u.id = s.user_id join topics t on t.id = s.topic_id
+        left join users m on m.id = u.mentor_id left join users d on d.id = s.done_by
+        where u.role = 'trainee' order by u.code, t.seq`,
+  ]);
+
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "SCM Academy";
+  wb.created = new Date();
+
+  const s1 = wb.addWorksheet("Attempts", { views: [{ state: "frozen", ySplit: 1 }] });
+  s1.columns = [
+    { header: "Trainee code", key: "code", width: 14 },
+    { header: "Name", key: "name", width: 24 },
+    { header: "Topic", key: "topic", width: 34 },
+    { header: "Quiz", key: "quiz", width: 40 },
+    { header: "Started (IST)", key: "started", width: 18, style: { numFmt: "d mmm yyyy hh:mm" } },
+    { header: "Submitted (IST)", key: "submitted", width: 18, style: { numFmt: "d mmm yyyy hh:mm" } },
+    { header: "Status", key: "status", width: 12 },
+    { header: "Score", key: "score", width: 9 },
+    { header: "Max", key: "max", width: 8 },
+    { header: "%", key: "pct", width: 8, style: { numFmt: "0.0" } },
+    { header: "Reviewer", key: "reviewer", width: 20 },
+    { header: "Feedback", key: "feedback", width: 50 },
+  ];
+  for (const a of attempts) {
+    const graded = a.status === "graded";
+    const score = graded ? num(a.total_points) : null;
+    const max = num(a.max_points);
+    s1.addRow({
+      code: a.code, name: a.name, topic: `${a.topic_id} ${a.topic}`, quiz: a.quiz,
+      started: ist(a.started_at), submitted: ist(a.submitted_at),
+      status: a.status === "in_progress" ? "In progress" : graded ? "Graded" : "Submitted",
+      score, max, pct: graded && max ? Math.round((score! / max) * 1000) / 10 : null,
+      reviewer: a.reviewer, feedback: a.feedback,
+    });
+  }
+
+  const s2 = wb.addWorksheet("Topic progress", { views: [{ state: "frozen", ySplit: 1 }] });
+  s2.columns = [
+    { header: "Trainee code", key: "code", width: 14 },
+    { header: "Name", key: "name", width: 24 },
+    { header: "Mentor", key: "mentor", width: 20 },
+    { header: "Topic", key: "topic", width: 40 },
+    { header: "Status", key: "status", width: 10 },
+    { header: "Started", key: "started", width: 14, style: { numFmt: "d mmm yyyy" } },
+    { header: "Learn done", key: "learn", width: 14, style: { numFmt: "d mmm yyyy" } },
+    { header: "Done", key: "done", width: 14, style: { numFmt: "d mmm yyyy" } },
+    { header: "Marked done by", key: "by", width: 20 },
+    { header: "Mentor note", key: "note", width: 50 },
+  ];
+  for (const p of progress) {
+    s2.addRow({
+      code: p.code, name: p.name, mentor: p.mentor, topic: `${p.topic_id} ${p.topic}`,
+      status: p.status === "learn" ? "Learn" : p.status === "prove" ? "Prove" : "Done",
+      started: ist(p.started_at), learn: ist(p.learn_done_at), done: ist(p.done_at), by: p.done_by, note: p.mentor_note,
+    });
+  }
+  for (const s of [s1, s2]) {
+    const h = s.getRow(1);
+    h.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4F46E5" } };
+    s.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: s.columnCount } };
+  }
+
+  const buf = await wb.xlsx.writeBuffer();
+  const stamp = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  return new Response(buf as ArrayBuffer, {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="SCM-Academy-results-${stamp}.xlsx"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
