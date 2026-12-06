@@ -8,7 +8,7 @@ export default function LoginForm() {
     <form action={action} className="space-y-4">
       <div>
         <label className="label" htmlFor="code">User code</label>
-        <input id="code" name="code" className="input uppercase" autoComplete="username" autoCapitalize="characters" placeholder="e.g. SCM-T01" required autoFocus />
+        <input id="code" name="code" className="input uppercase placeholder:normal-case" autoComplete="username" autoCapitalize="characters" placeholder="e.g. EXP-T01" required autoFocus />
       </div>
       <div>
         <label className="label" htmlFor="password">Password</label>

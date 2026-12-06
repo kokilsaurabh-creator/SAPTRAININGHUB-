@@ -64,7 +64,7 @@ export default async function UsersPage() {
           <div className="grid gap-4 sm:grid-cols-4">
             <div>
               <label className="label">User code (login id)</label>
-              <input name="code" className="input uppercase" placeholder="SCM-T01" required />
+              <input name="code" className="input uppercase" placeholder="EXP-T01" required />
             </div>
             <UserFields mentors={mentors} />
             <div>

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { saveAnswer, submitQuiz } from "../actions";
 import { ConfirmDialog } from "@/components/forms";
+import { Icon } from "@/components/icons";
 
 export type RunnerItem = {
   position: number;
@@ -115,7 +116,7 @@ export default function QuizRunner({ attemptId, title, items, deadline, serverNo
         <div className="flex items-center gap-3">
           {left !== null && (
             <div className={`rounded-lg px-3 py-1.5 font-mono text-sm font-semibold tabular-nums ${left < 60000 ? "bg-rose-100 text-rose-700" : left < 300000 ? "bg-amber-100 text-amber-700" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
-              ⏱ {fmtClock(left)}
+              <span className="inline-flex items-center gap-1.5"><Icon name="clock" className="h-4 w-4" />{fmtClock(left)}</span>
             </div>
           )}
           <button className="btn-primary" onClick={() => setConfirm(true)} disabled={submitting}>Submit</button>

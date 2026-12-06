@@ -30,7 +30,7 @@ export async function GET() {
   ]);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = "SCM Academy";
+  wb.creator = "SAP Training Hub – Expound Technivo";
   wb.created = new Date();
 
   const s1 = wb.addWorksheet("Attempts", { views: [{ state: "frozen", ySplit: 1 }] });
@@ -93,7 +93,7 @@ export async function GET() {
   return new Response(buf as ArrayBuffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="SCM-Academy-results-${stamp}.xlsx"`,
+      "Content-Disposition": `attachment; filename="SAP-Training-Hub-results-${stamp}.xlsx"`,
       "Cache-Control": "no-store",
     },
   });

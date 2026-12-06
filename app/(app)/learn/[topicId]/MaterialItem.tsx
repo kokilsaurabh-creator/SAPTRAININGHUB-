@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { markMaterial, undoMaterial } from "../actions";
+import { Icon } from "@/components/icons";
 
 export type Mat = { id: string; type: string; title: string; url: string | null; minutes: number | null; done: boolean; takeaway: string | null };
 
@@ -28,7 +29,7 @@ export default function MaterialItem({ m, canMark }: { m: Mat; canMark: boolean 
   return (
     <li className="px-4 py-3 sm:px-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${m.done ? "bg-emerald-500 text-white" : "border border-slate-300 text-transparent"}`}>✓</span>
+        <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs ${m.done ? "bg-emerald-500 text-white" : "border border-slate-300 text-transparent"}`}><Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.5} /></span>
         <div className="min-w-0 flex-1">
           <div className={`text-sm font-medium ${m.url ? "text-slate-900" : "text-slate-400"}`}>{m.title}</div>
           {m.minutes ? <div className="text-xs text-slate-400">{m.minutes} min</div> : null}

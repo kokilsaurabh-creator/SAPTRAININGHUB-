@@ -7,6 +7,8 @@ import { sweepExpired, traineeQuizzes } from "@/lib/quiz";
 import { fmtDate } from "@/lib/format";
 import { Empty, PageHeader, Progress, StatusBadge } from "@/components/ui";
 import { ActionButton } from "@/components/forms";
+import { Icon } from "@/components/icons";
+import { TopicStepper } from "@/components/Journey";
 import MaterialItem, { type Mat } from "./MaterialItem";
 import QuizCard from "./QuizCard";
 import { finishLearn, startTopic } from "../actions";
@@ -31,11 +33,34 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
   return (
     <div>
       <PageHeader
-        back={{ href: "/learn", label: "My path" }}
+        back={{ href: "/learn", label: "My journey" }}
         title={t.title}
         subtitle={<span className="flex flex-wrap items-center gap-2"><span className="font-mono">{t.id}</span>{t.phase && <span>· {t.phase}</span>}<StatusBadge status={t.state} /></span>}
-        actions={t.state === "not_started" ? <ActionButton action={startTopic.bind(null, t.id)} className="btn-primary" pendingText="Starting…">Start topic</ActionButton> : undefined}
-      />
+              />
+
+      {t.state !== "locked" && (
+        <div className="card mb-6 p-5 sm:p-6">
+          <TopicStepper stage={t.state} />
+          <div className="mt-5 flex flex-col gap-4 rounded-xl bg-slate-50 p-4 sm:flex-row sm:items-center">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700"><Icon name="compass" className="h-5 w-5" /></span>
+            <div className="flex-1 text-sm">
+              <div className="font-semibold text-slate-900">What to do now</div>
+              <p className="mt-0.5 text-slate-600">
+                {t.state === "not_started" && "Look through the material below, then start the topic. Your Learn days count from the moment you start."}
+                {t.state === "learn" && (videosLeft > 0
+                  ? `Work through the videos (${videosLeft} left). After each one, write a one-line takeaway and repeat the steps in the SAP tenant. Read the documents and quick reference alongside.`
+                  : "All videos are done. Review the documents and your notes, then finish Learn to open the quizzes.")}
+                {t.state === "prove" && "Request each quiz below. When your mentor unlocks it, take it in one sitting. Then present this topic in the next Wednesday or Friday slot."}
+                {t.state === "done" && `Completed on ${fmtDate(t.done_at)}. Well done – topics that depend on this one are now open on your path.`}
+              </p>
+            </div>
+            {t.state === "not_started" && <ActionButton action={startTopic.bind(null, t.id)} className="btn-primary" pendingText="Starting…">Start topic</ActionButton>}
+            {t.state === "learn" && videosLeft === 0 && <ActionButton action={finishLearn.bind(null, t.id)} className="btn-success" pendingText="Saving…">Finish Learn</ActionButton>}
+            {t.state === "prove" && <a href="#prove" className="btn-primary">Go to quizzes</a>}
+            {t.state === "done" && <Link href="/learn" className="btn-secondary">Back to my path</Link>}
+          </div>
+        </div>
+      )}
 
       <div className="mb-6 grid gap-4 lg:grid-cols-3">
         <div className="card card-pad lg:col-span-2">
@@ -49,7 +74,7 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
             <ul className="space-y-1">
               {t.activePrereqs.map((p) => (
                 <li key={p.id} className="flex items-center gap-2">
-                  <span className={p.done ? "text-emerald-600" : "text-slate-400"}>{p.done ? "✓" : "○"}</span>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full ${p.done ? "bg-emerald-500 text-white" : "bg-slate-200 text-slate-400"}`}><Icon name={p.done ? "check" : "lock"} className="h-3 w-3" strokeWidth={2.5} /></span>
                   <Link href={`/learn/${encodeURIComponent(p.id)}`} className="link">{p.id} {p.title}</Link>
                 </li>
               ))}
@@ -65,7 +90,7 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
       </div>
 
       {t.state === "locked" && (
-        <div className="mb-6 rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600">
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm text-slate-600"><Icon name="lock" className="h-4 w-4 shrink-0" />
           This topic is locked. Complete {t.activePrereqs.filter((p) => !p.done).map((p) => `${p.id} ${p.title}`).join(", ")} first.
         </div>
       )}
@@ -93,7 +118,7 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
               return (
                 <div key={type} className="card">
                   <div className="border-b border-slate-100 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 sm:px-5">
-                    {label} <span className="font-normal normal-case">· {list.filter((m) => m.done).length}/{list.filter((m) => m.url).length} done</span>
+                    {label} <span className="font-normal normal-case">· {list.some((m) => m.url) ? `${list.filter((m) => m.done).length}/${list.filter((m) => m.url).length} done` : "coming soon"}</span>
                   </div>
                   <ul className="divide-y divide-slate-100">
                     {list.map((m) => <MaterialItem key={m.id} m={m} canMark={started} />)}
@@ -105,7 +130,7 @@ export default async function TopicPage({ params }: { params: Promise<{ topicId:
         )}
       </section>
 
-      <section>
+      <section id="prove" className="scroll-mt-24">
         <h2>Prove</h2>
         {t.state === "prove" || t.state === "done" ? (
           <>

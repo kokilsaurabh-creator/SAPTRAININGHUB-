@@ -9,6 +9,7 @@ import { ActionButton } from "@/components/forms";
 import TraineeTable from "@/components/TraineeTable";
 import MineToggle from "@/components/MineToggle";
 import { unlockQuiz } from "./actions";
+import { Icon } from "@/components/icons";
 
 export const metadata = { title: "Overview" };
 
@@ -29,6 +30,19 @@ export default async function MentorPage({ searchParams }: { searchParams: Promi
         where a.status = 'submitted' order by a.submitted_at`,
     sql`select count(*)::int as n from topics where active`,
   ]);
+  const [setup] = u.role === "admin" ? await sql`select
+      (select count(*)::int from materials m join topics t on t.id = m.topic_id and t.active where m.active and m.url is null) as no_link,
+      (select count(*)::int from materials m join topics t on t.id = m.topic_id and t.active where m.active) as mats,
+      (select count(*)::int from questions where status = 'active') as questions,
+      (select count(*)::int from users where role = 'trainee' and active) as trainees,
+      (select count(*)::int from users where role in ('mentor','admin') and active) as staff` : [null];
+  const checklist = setup ? [
+    { done: setup.no_link === 0, title: "Add SharePoint links to learning material", text: setup.no_link ? `${setup.no_link} of ${setup.mats} items still show “Coming soon”.` : "All material has a link.", href: "/admin/content", cta: "Open content" },
+    { done: setup.questions > 0, title: "Import the question bank", text: setup.questions ? `${setup.questions} active questions loaded.` : "Upload SCM_Question_Bank.xlsx to make quizzes available.", href: "/admin/import", cta: "Import questions" },
+    { done: setup.staff > 1, title: "Add mentors", text: setup.staff > 1 ? `${setup.staff} staff accounts.` : "Add the seniors who review quizzes and take presentations.", href: "/admin/users", cta: "Add users" },
+    { done: setup.trainees > 0, title: "Add trainees", text: setup.trainees ? `${setup.trainees} active trainees.` : "Create a login for each trainee and share the temporary password.", href: "/admin/users", cta: "Add users" },
+  ] : [];
+  const pendingSetup = checklist.filter((c) => !c.done).length;
   const reqs = requests.filter((r) => !mine || r.mentor_id === u.id);
   const reviews = toReview.filter((r) => !mine || r.mentor_id === u.id);
   const late = trainees.filter((t) => t.current?.late);
@@ -36,6 +50,30 @@ export default async function MentorPage({ searchParams }: { searchParams: Promi
   return (
     <div>
       <PageHeader title={`Hello, ${u.name.split(" ")[0]}`} subtitle="What needs your attention today." actions={<MineToggle mine={mine} base="/mentor" />} />
+
+      {pendingSetup > 0 && (
+        <section className="card mb-8 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-5 py-4">
+            <div>
+              <h2>Get the hub ready</h2>
+              <p className="muted">{checklist.length - pendingSetup} of {checklist.length} done. This card disappears once everything is set up.</p>
+            </div>
+            <div className="w-40"><div className="h-1.5 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-emerald-500" style={{ width: `${((checklist.length - pendingSetup) / checklist.length) * 100}%` }} /></div></div>
+          </div>
+          <ul className="divide-y divide-slate-100">
+            {checklist.map((c) => (
+              <li key={c.title} className="flex flex-wrap items-center gap-4 px-5 py-3.5">
+                <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${c.done ? "bg-emerald-100 text-emerald-700" : "border-2 border-slate-200 text-transparent"}`}><Icon name="check" className="h-3.5 w-3.5" strokeWidth={2.5} /></span>
+                <div className="min-w-0 flex-1">
+                  <div className={`text-sm font-medium ${c.done ? "text-slate-500 line-through decoration-slate-300" : "text-slate-900"}`}>{c.title}</div>
+                  <div className="text-xs text-slate-500">{c.text}</div>
+                </div>
+                {!c.done && <Link href={c.href} className="btn-secondary btn-sm">{c.cta}</Link>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Active trainees" value={trainees.length} />

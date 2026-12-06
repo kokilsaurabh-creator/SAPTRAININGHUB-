@@ -18,6 +18,7 @@ const ICONS: Record<string, string> = {
   import: "M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3",
   export: "M12 15V3m0 0L8 7m4-4 4 4M4 17v3h16v-3",
   perf: "M3 17l6-6 4 4 8-8",
+  guide: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z",
 };
 
 function Icon({ name }: { name: string }) {
@@ -53,13 +54,14 @@ export default function Sidebar({ role, name, code, logout }: { role: string; na
             }]
           : []),
         { title: "Segments", items: [{ href: "#", label: "Performance", icon: "perf", disabled: true, note: "Coming soon" }] },
-        { items: [{ href: "/account", label: "Account", icon: "account" }] },
+        { items: [{ href: "/guide", label: "Programme guide", icon: "guide" }, { href: "/account", label: "Account", icon: "account" }] },
       ]
     : [
         {
           items: [
-            { href: "/learn", label: "My path", icon: "path" },
-            { href: "/results", label: "Results", icon: "results" },
+            { href: "/learn", label: "My journey", icon: "path" },
+            { href: "/results", label: "My results", icon: "results" },
+            { href: "/guide", label: "Programme guide", icon: "guide" },
             { href: "/account", label: "Account", icon: "account" },
           ],
         },
@@ -140,7 +142,7 @@ export default function Sidebar({ role, name, code, logout }: { role: string; na
       >
         <div className="flex items-center justify-between px-5 py-5">
           <Logo />
-          <button onClick={() => setOpen(false)} className="rounded p-1 text-slate-400 lg:hidden" aria-label="Close menu">✕</button>
+          <button onClick={() => setOpen(false)} className="rounded p-1 text-slate-400 lg:hidden" aria-label="Close menu"><svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M6 6l12 12M18 6 6 18" /></svg></button>
         </div>
         {nav}
         {footer}

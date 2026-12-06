@@ -4,6 +4,7 @@ import { TRAINEE, requirePage } from "@/lib/auth";
 import { db, num } from "@/lib/db";
 import { publicQuestion, sweepExpired, type Snapshot } from "@/lib/quiz";
 import { fmtDateTime, fmtNum, pct } from "@/lib/format";
+import { Icon } from "@/components/icons";
 import QuizRunner, { type RunnerItem } from "./QuizRunner";
 
 export const metadata = { title: "Quiz" };
@@ -24,7 +25,7 @@ export default async function QuizPage({ params }: { params: Promise<{ attemptId
       <div className="mx-auto max-w-lg">
         <div className="card p-8 text-center">
           <div className={`mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full text-xl ${a.status === "graded" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-            {a.status === "graded" ? "✓" : "⏳"}
+            <Icon name={a.status === "graded" ? "check" : "hourglass"} className="h-6 w-6" />
           </div>
           <h1 className="text-xl">{a.title}</h1>
           <p className="muted mt-1">Submitted {fmtDateTime(a.submitted_at)}</p>

@@ -145,7 +145,7 @@ Rules:
 
 ## 11. Screens
 
-Look: professional SaaS. Left sidebar (deep ink), light canvas, white cards, one accent colour (indigo), status colours (emerald done, amber pending, rose late). Inter font. Clear empty states. Works on a laptop first and is usable on a phone (trainees may check progress on mobile). App name: **SCM Academy** with "Expound Technivo" as the subtitle.
+Look: professional SaaS. Left sidebar (deep ink), light canvas, white cards, one accent colour (indigo), status colours (emerald done, amber pending, rose late). Inter font. Clear empty states. Works on a laptop first and is usable on a phone (trainees may check progress on mobile). App name: **SAP Training Hub** (SAP highlighted; "SCM" kept out of headings) with the Expound Technivo logo (`public/brand/expound-logo.svg`) and name. Trainees get a welcome screen on first visit, a phase-grouped journey with a "next step" card, a stepper and "What to do now" panel on each topic, and a programme guide at `/guide`. Admins see a setup checklist on `/mentor` until content, questions and users are in place.
 
 Trainee:
 
@@ -193,4 +193,3 @@ Performance of existing team members; presentation scheduling and presentation s
 - Pass marks per quiz (`pass_pct` stored, hidden).
 - Product Master quiz time limit (45 minutes suggested; currently no limit).
 - Retake rules beyond "mentor grants one more attempt".
-- Check with IT or HR that trainee names and scores may be stored outside Expound's Microsoft 365 (Neon and Vercel).

@@ -3,8 +3,8 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "SCM Academy", template: "%s · SCM Academy" },
-  description: "SCM Training Program – Expound Technivo",
+  title: { default: "SAP Training Hub · Expound Technivo", template: "%s · SAP Training Hub" },
+  description: "SAP S/4HANA consultant training programme – Expound Technivo",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
