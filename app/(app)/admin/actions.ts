@@ -5,6 +5,19 @@ import { ADMIN, requireAction } from "@/lib/auth";
 import { act, UserError } from "@/lib/action";
 import { bool, optInt, optStr, reqInt, required, str, url } from "@/lib/forms";
 import { refresh } from "@/lib/revalidate";
+import { requiredDays } from "@/lib/program";
+
+async function programDates(fd: FormData) {
+  const start = optStr(fd, "program_start_date");
+  let planned = optStr(fd, "planned_end_date");
+  if (start && !planned) {
+    const d = new Date(start + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + (await requiredDays()));
+    planned = d.toISOString().slice(0, 10);
+  }
+  if (start && planned && planned < start) throw new UserError("Planned end cannot be before the programme start.");
+  return { start, planned };
+}
 
 const CODE_RE = /^[A-Z0-9][A-Z0-9._-]{1,29}$/;
 const ROLES = ["admin", "mentor", "trainee"];
@@ -27,8 +40,9 @@ export async function createUser(fd: FormData) {
     const exists = await sql`select 1 from users where code = ${code}`;
     if (exists.length) throw new UserError(`User code ${code} already exists.`);
     const hash = await bcrypt.hash(pw, 10);
-    await sql`insert into users (code, name, email, role, mentor_id, joined_on, password_hash, must_change_password)
-      values (${code}, ${name}, ${optStr(fd, "email")}, ${role}, ${mentor}, ${joined}, ${hash}, true)`;
+    const p = await programDates(fd);
+    await sql`insert into users (code, name, email, role, mentor_id, joined_on, password_hash, must_change_password, program_start_date, planned_end_date)
+      values (${code}, ${name}, ${optStr(fd, "email")}, ${role}, ${mentor}, ${joined}, ${hash}, true, ${p.start}, ${p.planned})`;
     refresh();
     return `User ${code} added. Share the temporary password; they must change it at first login.`;
   });
@@ -43,8 +57,9 @@ export async function updateUser(id: string, fd: FormData) {
     if (id === me.id && role !== "admin") throw new UserError("You cannot remove your own admin role.");
     const mentor = optStr(fd, "mentor_id");
     if (mentor === id) throw new UserError("A user cannot be their own mentor.");
+    const p = await programDates(fd);
     await db()`update users set name = ${name}, email = ${optStr(fd, "email")}, role = ${role},
-      mentor_id = ${mentor}, joined_on = ${optStr(fd, "joined_on")} where id = ${id}`;
+      mentor_id = ${mentor}, joined_on = ${optStr(fd, "joined_on")}, program_start_date = ${p.start}, planned_end_date = ${p.planned} where id = ${id}`;
     refresh();
   });
 }
@@ -95,16 +110,17 @@ export async function saveTopic(originalId: string | null, fd: FormData) {
       learn: optInt(fd, "learn_days", "Learn days", 1),
       prove: optInt(fd, "prove_days", "Prove days", 1),
       active: bool(fd, "active"),
+      required: bool(fd, "required_for_completion"),
     };
     if (originalId) {
       await sql`update topics set title = ${title}, seq = ${seq}, phase = ${vals.phase}, prerequisites = ${prereqs}::text[],
-        description = ${vals.description}, prove_brief = ${vals.brief}, learn_days = ${vals.learn}, prove_days = ${vals.prove}, active = ${vals.active}
-        where id = ${originalId}`;
+        description = ${vals.description}, prove_brief = ${vals.brief}, learn_days = ${vals.learn}, prove_days = ${vals.prove}, active = ${vals.active},
+        required_for_completion = ${vals.required} where id = ${originalId}`;
     } else {
       const exists = await sql`select 1 from topics where id = ${id}`;
       if (exists.length) throw new UserError(`Topic ${id} already exists.`);
-      await sql`insert into topics (id, title, seq, phase, prerequisites, description, prove_brief, learn_days, prove_days, active)
-        values (${id}, ${title}, ${seq}, ${vals.phase}, ${prereqs}::text[], ${vals.description}, ${vals.brief}, ${vals.learn}, ${vals.prove}, ${vals.active})`;
+      await sql`insert into topics (id, title, seq, phase, prerequisites, description, prove_brief, learn_days, prove_days, active, required_for_completion)
+        values (${id}, ${title}, ${seq}, ${vals.phase}, ${prereqs}::text[], ${vals.description}, ${vals.brief}, ${vals.learn}, ${vals.prove}, ${vals.active}, ${vals.required})`;
     }
     refresh();
     return originalId ? "Topic saved." : `Topic ${id} added.`;

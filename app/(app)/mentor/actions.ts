@@ -4,6 +4,7 @@ import { STAFF, requireAction } from "@/lib/auth";
 import { act, UserError } from "@/lib/action";
 import { refresh } from "@/lib/revalidate";
 import type { Snapshot } from "@/lib/quiz";
+import { changeProgramStatus, checkCompletion } from "@/lib/program";
 
 async function trainee(id: string) {
   const [t] = await db()`select id from users where id = ${id} and role = 'trainee'`;
@@ -51,6 +52,7 @@ export async function markTopicDone(userId: string, topicId: string, fd: FormDat
       values (${userId}, ${topicId}, 'done', now(), now(), now(), ${me.id}, ${note})
       on conflict (user_id, topic_id) do update set status = 'done', learn_done_at = coalesce(topic_status.learn_done_at, now()),
         done_at = now(), done_by = ${me.id}, mentor_note = ${note}`;
+    await checkCompletion(userId, me.id);
     refresh();
     return "Topic marked done.";
   });
@@ -102,5 +104,16 @@ export async function saveReview(attemptId: string, finalise: boolean, fd: FormD
     ]);
     refresh();
     return finalise ? "Finalised – the trainee can now see the score." : "Draft saved.";
+  });
+}
+
+export async function setProgramStatus(userId: string, fd: FormData) {
+  return act(async () => {
+    const me = await requireAction(STAFF);
+    const status = String(fd.get("status") ?? "");
+    const note = String(fd.get("status_note") ?? "").trim().slice(0, 1000) || null;
+    await changeProgramStatus(userId, status, note, me.id);
+    refresh();
+    return "Programme status saved.";
   });
 }

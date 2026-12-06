@@ -7,6 +7,8 @@ import { Empty, Progress, StatusBadge } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { ActionButton } from "@/components/forms";
 import { startTopic } from "./actions";
+import { programRow } from "@/lib/program";
+import { fmtDate } from "@/lib/format";
 
 export const metadata = { title: "My journey" };
 
@@ -43,7 +45,12 @@ export default async function LearnPage() {
     sql`select
       (select count(*) from material_progress mp join materials m on m.id = mp.material_id where mp.user_id = ${u.id} and m.type = 'video')::int as videos,
       (select count(*) from attempts where user_id = ${u.id} and status = 'graded')::int as graded,
-      (select m.name from users me left join users m on m.id = me.mentor_id where me.id = ${u.id}) as mentor`,
+      (select m.name from users me left join users m on m.id = me.mentor_id where me.id = ${u.id}) as mentor,
+      (select to_char(program_start_date, 'YYYY-MM-DD') from users where id = ${u.id}) as p_start,
+      (select to_char(planned_end_date, 'YYYY-MM-DD') from users where id = ${u.id}) as p_planned,
+      (select to_char(actual_end_date, 'YYYY-MM-DD') from users where id = ${u.id}) as p_actual,
+      (select status from users where id = ${u.id}) as p_status,
+      (select (planned_end_date - (now() at time zone 'Asia/Kolkata')::date)::int from users where id = ${u.id}) as p_days_left`,
   ]);
   const first = u.name.split(" ")[0];
   const done = path.filter((t) => t.state === "done").length;
@@ -51,6 +58,17 @@ export default async function LearnPage() {
   const firstOpen = path.find((t) => t.state === "not_started");
   const current =
     path.filter((t) => t.state === "learn" || t.state === "prove").sort((a, b) => (b.lastActivity ?? "").localeCompare(a.lastActivity ?? ""))[0] ?? firstOpen;
+  const prog = programRow(counts);
+  const programStrip = prog.start || prog.planned ? (
+    <div className={`mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border px-5 py-3 text-sm ${prog.late ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
+      <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Your programme</span>
+      <span>Started <b>{fmtDate(prog.start)}</b></span>
+      <span>{prog.actual ? <>Completed <b>{fmtDate(prog.actual)}</b></> : <>Planned completion <b>{fmtDate(prog.planned)}</b></>}</span>
+      {prog.status === "on_hold" ? <span className="badge-slate">On hold</span>
+        : prog.late ? <span className="font-medium text-rose-700">{-(prog.daysLeft ?? 0)} days past the plan – talk to your mentor</span>
+        : prog.daysLeft !== null ? <span className={prog.daysLeft <= 7 ? "font-medium text-amber-700" : "text-slate-600"}>{prog.daysLeft} days left</span> : null}
+    </div>
+  ) : null;
   const overall = path.length ? Math.round((done / path.length) * 100) : 0;
 
   const phases: { name: string; topics: PathTopic[] }[] = [];
@@ -64,6 +82,7 @@ export default async function LearnPage() {
 
   return (
     <div>
+      {!isNew && programStrip}
       {isNew ? (
         <section className="mb-8 overflow-hidden rounded-2xl bg-ink-950 text-white shadow-sm">
           <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-[1.2fr_1fr] lg:p-10">
@@ -149,6 +168,7 @@ export default async function LearnPage() {
         </>
       )}
 
+      {isNew && programStrip}
       <div className="mb-4 flex items-end justify-between">
         <div>
           <h2>Your learning path</h2>

@@ -37,6 +37,7 @@ export default async function ContentPage() {
                   <td>
                     <div className="font-medium text-slate-900"><span className="mr-1.5 font-mono text-xs text-slate-500">{t.id}</span>{t.title}</div>
                     {!t.active && <span className="badge-slate mt-1">Inactive</span>}
+                    {t.required_for_completion && <span className="badge-indigo mt-1">Required</span>}
                   </td>
                   <td>{t.phase ?? "–"}</td>
                   <td className="font-mono text-xs">{t.prerequisites.length ? t.prerequisites.join(", ") : "–"}</td>

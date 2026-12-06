@@ -4,12 +4,16 @@ import { fmtDate } from "@/lib/format";
 import { Empty, PageHeader } from "@/components/ui";
 import { ActionForm, ConfirmAction, SubmitButton } from "@/components/forms";
 import { createUser, resetPassword, setUserActive, updateUser } from "../actions";
+import { requiredDays } from "@/lib/program";
+import { DaysLeft, ProgramDates, ProgramStatusBadge } from "@/components/ProgramBadge";
+import ProgramDatesInput from "./ProgramDatesInput";
 
 export const metadata = { title: "Users" };
 
-type U = { id: string; code: string; name: string; email: string | null; role: string; mentor_id: string | null; mentor_name: string | null; joined_on: string | null; active: boolean; must_change_password: boolean };
+type U = { id: string; code: string; name: string; email: string | null; role: string; mentor_id: string | null; mentor_name: string | null; joined_on: string | null; active: boolean; must_change_password: boolean;
+  p_start: string | null; p_planned: string | null; p_actual: string | null; p_status: string; p_days_left: number | null };
 
-function UserFields({ u, mentors }: { u?: U; mentors: { id: string; name: string; code: string }[] }) {
+function UserFields({ u, mentors, days }: { u?: U; mentors: { id: string; name: string; code: string }[]; days: number }) {
   const joined = u?.joined_on ? new Date(u.joined_on).toISOString().slice(0, 10) : "";
   return (
     <>
@@ -40,6 +44,7 @@ function UserFields({ u, mentors }: { u?: U; mentors: { id: string; name: string
         <label className="label">Joined on</label>
         <input name="joined_on" type="date" className="input" defaultValue={joined} />
       </div>
+      <ProgramDatesInput start={u?.p_start} planned={u?.p_planned} requiredDays={days} />
     </>
   );
 }
@@ -47,7 +52,11 @@ function UserFields({ u, mentors }: { u?: U; mentors: { id: string; name: string
 export default async function UsersPage() {
   await requirePage(ADMIN);
   const sql = db();
-  const users = (await sql`select u.id, u.code, u.name, u.email, u.role, u.mentor_id, m.name as mentor_name, u.joined_on, u.active, u.must_change_password
+  const days = await requiredDays();
+  const users = (await sql`select u.id, u.code, u.name, u.email, u.role, u.mentor_id, m.name as mentor_name, u.joined_on, u.active, u.must_change_password,
+      to_char(u.program_start_date, 'YYYY-MM-DD') as p_start, to_char(u.planned_end_date, 'YYYY-MM-DD') as p_planned,
+      to_char(u.actual_end_date, 'YYYY-MM-DD') as p_actual, u.status as p_status,
+      (u.planned_end_date - (now() at time zone 'Asia/Kolkata')::date)::int as p_days_left
     from users u left join users m on m.id = u.mentor_id order by u.active desc, u.role, u.code`) as U[];
   const mentors = users.filter((u) => u.role !== "trainee" && u.active).map((u) => ({ id: u.id, name: u.name, code: u.code }));
   const roleCls: Record<string, string> = { admin: "badge-indigo", mentor: "badge-sky", trainee: "badge-slate" };
@@ -66,7 +75,7 @@ export default async function UsersPage() {
               <label className="label">User code (login id)</label>
               <input name="code" className="input uppercase" placeholder="EXP-T01" required />
             </div>
-            <UserFields mentors={mentors} />
+            <UserFields mentors={mentors} days={days} />
             <div>
               <label className="label">Temporary password</label>
               <input name="password" className="input" minLength={8} required placeholder="min 8 characters" />
@@ -82,7 +91,7 @@ export default async function UsersPage() {
         <div className="card overflow-x-auto">
           <table className="table">
             <thead>
-              <tr><th>Code</th><th>Name</th><th>Role</th><th>Mentor</th><th>Joined</th><th>Status</th><th></th></tr>
+              <tr><th>Code</th><th>Name</th><th>Role</th><th>Mentor</th><th>Programme</th><th>Status</th><th></th></tr>
             </thead>
             <tbody>
               {users.map((u) => (
@@ -94,7 +103,15 @@ export default async function UsersPage() {
                   </td>
                   <td><span className={roleCls[u.role]}>{u.role}</span></td>
                   <td>{u.mentor_name ?? "–"}</td>
-                  <td>{fmtDate(u.joined_on)}</td>
+                  <td>
+                    {u.role === "trainee" ? (
+                      <div className="space-y-1">
+                        <ProgramDates start={u.p_start} planned={u.p_planned} actual={u.p_actual} />
+                        <div className="flex items-center gap-1.5 text-xs"><ProgramStatusBadge status={u.p_status} />
+                          <DaysLeft daysLeft={u.p_days_left} late={u.p_days_left !== null && u.p_days_left < 0} status={u.p_status} /></div>
+                      </div>
+                    ) : <span className="text-xs text-slate-400">Joined {fmtDate(u.joined_on)}</span>}
+                  </td>
                   <td>
                     {u.active ? <span className="badge-emerald">Active</span> : <span className="badge-slate">Inactive</span>}
                     {u.must_change_password && u.active && <div className="mt-1 text-xs text-amber-600">Temp password</div>}
@@ -104,7 +121,7 @@ export default async function UsersPage() {
                       <details className="w-full text-right">
                         <summary className="btn-secondary btn-sm list-none">Edit</summary>
                         <ActionForm action={updateUser.bind(null, u.id)} className="mt-2 grid gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-left sm:grid-cols-2">
-                          <UserFields u={u} mentors={mentors} />
+                          <UserFields u={u} mentors={mentors} days={days} />
                           <div className="sm:col-span-2"><SubmitButton className="btn-primary btn-sm">Save</SubmitButton></div>
                         </ActionForm>
                       </details>

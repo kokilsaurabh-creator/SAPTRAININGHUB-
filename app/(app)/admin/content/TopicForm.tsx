@@ -1,7 +1,7 @@
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { saveTopic } from "../actions";
 
-export type Topic = { id: string; title: string; seq: number; phase: string | null; prerequisites: string[]; description: string | null; prove_brief: string | null; learn_days: number | null; prove_days: number | null; active: boolean };
+export type Topic = { id: string; title: string; seq: number; phase: string | null; prerequisites: string[]; description: string | null; prove_brief: string | null; learn_days: number | null; prove_days: number | null; active: boolean; required_for_completion: boolean };
 
 export default function TopicForm({ topic, all }: { topic?: Topic; all: { id: string; title: string }[] }) {
   return (
@@ -53,6 +53,10 @@ export default function TopicForm({ topic, all }: { topic?: Topic; all: { id: st
         </div>
         <label className="flex items-center gap-2 text-sm sm:col-span-6">
           <input type="checkbox" name="active" defaultChecked={topic?.active ?? true} className="accent-indigo-600" /> Active (visible to trainees)
+        </label>
+        <label className="flex items-center gap-2 text-sm sm:col-span-6">
+          <input type="checkbox" name="required_for_completion" defaultChecked={topic?.required_for_completion ?? false} className="accent-indigo-600" />
+          Required for programme completion (its target days count towards the planned end date)
         </label>
       </div>
       <div className="mt-4"><SubmitButton>{topic ? "Save topic" : "Add topic"}</SubmitButton></div>

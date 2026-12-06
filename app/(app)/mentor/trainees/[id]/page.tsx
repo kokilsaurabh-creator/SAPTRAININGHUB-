@@ -9,6 +9,10 @@ import { Empty, PageHeader, StatusBadge } from "@/components/ui";
 import { ActionButton, ConfirmAction } from "@/components/forms";
 import { markTopicDone, moveToProve, reopenTopic, unlockQuiz } from "../../actions";
 import MarkDone from "./MarkDone";
+import { setProgramStatus } from "../../actions";
+import { PROGRAM_LABEL, PROGRAM_STATUSES, programRow } from "@/lib/program";
+import { DaysLeft, ProgramStatusBadge } from "@/components/ProgramBadge";
+import { ActionForm, SubmitButton } from "@/components/forms";
 
 export default async function TraineeDetail({ params }: { params: Promise<{ id: string }> }) {
   await requirePage(STAFF);
@@ -16,9 +20,15 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const sql = db();
-  const [t] = await sql`select u.id, u.code, u.name, u.email, u.joined_on, u.active, m.name as mentor_name
+  const [t] = await sql`select u.id, u.code, u.name, u.email, u.joined_on, u.active, m.name as mentor_name,
+      to_char(u.program_start_date, 'YYYY-MM-DD') as p_start, to_char(u.planned_end_date, 'YYYY-MM-DD') as p_planned,
+      to_char(u.actual_end_date, 'YYYY-MM-DD') as p_actual, u.status as p_status, u.status_note as p_note,
+      (u.planned_end_date - (now() at time zone 'Asia/Kolkata')::date)::int as p_days_left
     from users u left join users m on m.id = u.mentor_id where u.id = ${id} and u.role = 'trainee'`;
   if (!t) notFound();
+  const prog = programRow(t);
+  const history = await sql`select h.changed_at, h.old_status, h.new_status, h.paused_days, h.note, b.name as by_name
+    from user_status_history h left join users b on b.id = h.changed_by where h.user_id = ${id} order by h.changed_at desc limit 20`;
   const [path, quizzes, attempts, videos] = await Promise.all([
     loadPath(id),
     sql`select q.id, q.title, q.topic_id, q.active, qa.status as access, coalesce(qa.attempts_allowed, 0) as allowed, qa.requested_at,
@@ -44,6 +54,53 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
         title={t.name}
         subtitle={<>{t.code} · Mentor: {t.mentor_name ?? "–"} · Joined {fmtDate(t.joined_on)}{!t.active && " · Inactive"}</>}
       />
+
+      <section className="mb-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+        <div className="card card-pad">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2>Programme</h2>
+            <ProgramStatusBadge status={prog.status} />
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+            <div><dt className="text-xs text-slate-500">Start</dt><dd className="font-medium">{fmtDate(prog.start)}</dd></div>
+            <div><dt className="text-xs text-slate-500">Planned end</dt><dd className="font-medium">{fmtDate(prog.planned)}</dd></div>
+            <div><dt className="text-xs text-slate-500">Actual end</dt><dd className="font-medium">{fmtDate(prog.actual)}</dd></div>
+            <div><dt className="text-xs text-slate-500">Days left</dt><dd className="font-medium"><DaysLeft daysLeft={prog.daysLeft} late={prog.late} status={prog.status} /></dd></div>
+          </dl>
+          {prog.note && <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">{prog.note}</p>}
+          {!prog.start && <p className="mt-3 text-xs text-amber-600">No programme start set – add it under Admin → Users.</p>}
+          <ActionForm action={setProgramStatus.bind(null, id)} className="mt-4 border-t border-slate-100 pt-4">
+            <div className="grid gap-3 sm:grid-cols-[180px_1fr_auto] sm:items-end">
+              <div>
+                <label className="label">Status</label>
+                <select name="status" className="input" defaultValue={prog.status}>
+                  {PROGRAM_STATUSES.map((s) => <option key={s} value={s}>{PROGRAM_LABEL[s]}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="label">Note</label>
+                <input name="status_note" className="input" defaultValue={prog.note ?? ""} placeholder="e.g. On leave till 20 Dec" />
+              </div>
+              <SubmitButton>Save</SubmitButton>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">Resuming from On hold adds the paused days to the planned end. Completed is set automatically when the last required topic is marked done.</p>
+          </ActionForm>
+        </div>
+        <div className="card card-pad">
+          <h3 className="mb-3">Status history</h3>
+          {history.length === 0 ? <p className="muted">No changes yet.</p> : (
+            <ul className="space-y-2.5 text-sm">
+              {history.map((h, i) => (
+                <li key={i} className="border-l-2 border-slate-200 pl-3">
+                  <div className="text-slate-800">{h.old_status ? PROGRAM_LABEL[h.old_status] : "–"} → <b>{PROGRAM_LABEL[h.new_status]}</b>
+                    {h.paused_days > 0 && <span className="ml-1.5 text-xs text-sky-700">+{h.paused_days} days to plan</span>}</div>
+                  <div className="text-xs text-slate-500">{fmtDateTime(h.changed_at)} · {h.by_name ?? "System"}{h.note ? ` · ${h.note}` : ""}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <section className="mb-8">
         <h2 className="mb-3">Topics</h2>

@@ -73,6 +73,7 @@ One owner per data type, so an upload never overwrites admin edits.
 - `attempts_one_open` unique index: at most one in-progress attempt per trainee per quiz.
 - Use `jsonb_to_recordset(${JSON.stringify(rows)}::jsonb)` for bulk upserts and `sql.transaction([...])` where several writes must succeed together. Cast arrays in `any(${ids}::text[])`.
 - Never delete topics, materials, quizzes or questions that have history; deactivate (`active = false`) or retire instead.
+- Programme fields (migration `db/migrations-002-program.sql`, also folded into `schema.sql`): `users.program_start_date`, `planned_end_date`, `actual_end_date`, `status` (`on_track|needs_support|on_hold|extended|completed|exited`, default `on_track`), `status_note`; `topics.required_for_completion` (seeded true for 1.1, 2.1, 2.2); table `user_status_history` (changed_at, old/new status, paused_days, note, changed_by). Always qualify `status` in SQL that joins `users`.
 
 First admin: `npm run create-admin -- <CODE> "<Name>" <password>` (write `scripts/create-admin.mjs`: upserts an admin with `must_change_password = false`; loads `.env.local` via `node --env-file`).
 
@@ -86,6 +87,13 @@ First admin: `npm run create-admin -- <CODE> "<Name>" <password>` (write `script
 - Prove shows the topic's active quizzes and a note: "Present this topic in the next Wednesday or Friday slot. Your mentor marks the topic complete after your presentation."
 - Mentor marks the topic **done** (`done_at`, `done_by`, optional note). This unlocks dependent topics.
 - Target days: flag a trainee on the mentor screens when days in Learn > `learn_days` or days in Prove > `prove_days` (working days are not needed in v1; calendar days are fine).
+
+## 7a. Programme dates and status (per trainee)
+
+- Admin → Users sets the programme start. Planned end is proposed as start + sum(`learn_days + prove_days`) of active required topics (calendar days) and stays editable.
+- When the last active required topic is marked done, `actual_end_date` = today (IST) and status = `completed` (logged in history, "System"/the mentor as changer).
+- Staff change status on the trainee detail page; every change is logged in `user_status_history`. Leaving `on_hold` adds the paused calendar days (since the last change to `on_hold`) to `planned_end_date`. `completed`/`exited` stamp `actual_end_date`; other statuses clear it.
+- Days left = planned end − today (IST). **Late** = days left < 0 and status not `on_hold`, `completed` or `exited`. Shown on the mentor overview (trainee table and "Running late" tile), the trainee detail, the trainee dashboard and Admin → Users.
 
 ## 8. Quiz rules
 
@@ -152,7 +160,7 @@ Look: professional SaaS. Left sidebar (deep ink), light canvas, white cards, one
 
 Trainee:
 
-- `/learn` – greeting, "Continue where you left off" card (current topic, segment, next action), small stats (topics done, videos watched, quizzes graded), topic cards with status badge (Locked / Not started / Learn / Prove / Done), progress bar and prerequisites shown on locked cards.
+- `/learn` – programme strip (start, planned/actual end, days left or late), greeting, "Continue where you left off" card (current topic, segment, next action), small stats (topics done, videos watched, quizzes graded), topic cards with status badge (Locked / Not started / Learn / Prove / Done), progress bar and prerequisites shown on locked cards.
 - `/learn/[topicId]` – description, prerequisites, a **Prove brief** card (from Start, above Learn) when the topic has one, Learn list grouped by type with Open / Mark as done / takeaway, Finish Learn button, Prove section with each quiz's state: Request quiz → Waiting for mentor → Start (shows question count and time limit) → Resume → Submitted → Score (graded) → Retake available; a quiz whose predecessor is not yet submitted shows Locked.
 - `/quiz/[attemptId]` – the quiz runner (section 8).
 - `/results` – own attempts: quiz, date, status, score once graded, feedback.
@@ -160,14 +168,14 @@ Trainee:
 
 Mentor and admin:
 
-- `/mentor` – tiles (active trainees, quiz requests, attempts to finalise, trainees running late); tables: quiz requests with inline Unlock, attempts to review/finalise, trainees with current topic, segment and days in segment vs target.
-- `/mentor/trainees` and `/mentor/trainees/[id]` – topic statuses (move to Prove, mark done with note), quiz access (unlock / grant retake), attempts (all kept; the latest graded per quiz marked "Counts"), videos watched with takeaways.
+- `/mentor` – tiles (active trainees, quiz requests, attempts to finalise, trainees running late); tables: quiz requests with inline Unlock, attempts to review/finalise, trainees with current topic, segment, days in segment vs target, and programme status/dates/days left.
+- `/mentor/trainees` and `/mentor/trainees/[id]` – programme card (start, planned/actual end, days left, late, status + note form, status history), topic statuses (move to Prove, mark done with note), quiz access (unlock / grant retake), attempts (all kept; the latest graded per quiz marked "Counts"), videos watched with takeaways.
 - `/mentor/review/[attemptId]` – each item with question, options marked trainee-selected and correct, auto marks; inputs for written and justify marks with the model answer and scoring guide shown; feedback; Save draft and Finalise.
-- `/admin/users` – list, add (code, name, email, role, mentor, joined on, temporary password), reset password, deactivate/reactivate.
-- `/admin/content` – topics (add/edit: id, title, seq, phase, prerequisites, description, Prove brief (multi-line, column `topics.prove_brief`), target days, active) and per topic its materials (add/edit/reorder/deactivate; type, title, SharePoint link, minutes; Test link opens in a new tab; hint "SharePoint → Share → Copy link").
+- `/admin/users` – list, add (code, name, email, role, mentor, joined on, programme start and planned end (proposed), temporary password), reset password, deactivate/reactivate; trainees show programme dates, status and days left.
+- `/admin/content` – topics (add/edit: id, title, seq, phase, prerequisites, description, required for completion, Prove brief (multi-line, column `topics.prove_brief`), target days, active) and per topic its materials (add/edit/reorder/deactivate; type, title, SharePoint link, minutes; Test link opens in a new tab; hint "SharePoint → Share → Copy link").
 - `/admin/quizzes` – add/edit quiz settings (id, topic, seq, title, covers, draw basic/advanced, time limit, pass %, active) with live pool counts per level and an availability badge.
 - `/admin/import` – question import (section 9) and the import history.
-- Export (staff): `/api/export` downloads an .xlsx of attempts (trainee code, name, topic, quiz, started, submitted, status, score, max, %, reviewer, feedback) and a second sheet of topic progress.
+- Export (staff): `/api/export` downloads an .xlsx of attempts (trainee code, name, topic, quiz, started, submitted, status, counts, score, max, %, reviewer, feedback), a sheet of topic progress and a **Trainees** sheet (code, name, mentor, programme start, planned end, actual end, days left, late, status, status note, active).
 
 ## 12. Milestones (build in this order; each must run before the next)
 

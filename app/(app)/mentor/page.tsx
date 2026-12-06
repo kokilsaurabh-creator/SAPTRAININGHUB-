@@ -45,7 +45,7 @@ export default async function MentorPage({ searchParams }: { searchParams: Promi
   const pendingSetup = checklist.filter((c) => !c.done).length;
   const reqs = requests.filter((r) => !mine || r.mentor_id === u.id);
   const reviews = toReview.filter((r) => !mine || r.mentor_id === u.id);
-  const late = trainees.filter((t) => t.current?.late);
+  const late = trainees.filter((t) => t.current?.late || t.program.late);
 
   return (
     <div>

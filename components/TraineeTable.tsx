@@ -1,13 +1,14 @@
 import Link from "next/link";
 import type { TraineeSummary } from "@/lib/mentor";
 import { Empty } from "./ui";
+import { DaysLeft, ProgramDates, ProgramStatusBadge } from "./ProgramBadge";
 
 export default function TraineeTable({ rows, total }: { rows: TraineeSummary[]; total: number }) {
   if (!rows.length) return <Empty title="No trainees">Add trainees under Admin → Users.</Empty>;
   return (
     <div className="card overflow-x-auto">
       <table className="table">
-        <thead><tr><th>Trainee</th><th>Mentor</th><th>Done</th><th>Current topic</th><th>Segment</th><th>Days / target</th></tr></thead>
+        <thead><tr><th>Trainee</th><th>Mentor</th><th>Done</th><th>Current topic</th><th>Segment</th><th>Days / target</th><th>Programme</th></tr></thead>
         <tbody>
           {rows.map((t) => (
             <tr key={t.id} className="hover:bg-slate-50">
@@ -28,6 +29,10 @@ export default function TraineeTable({ rows, total }: { rows: TraineeSummary[]; 
                     {t.current.days} / {t.current.target ?? "–"} days{t.current.late && <span className="badge-rose ml-2">Late</span>}
                   </span>
                 ) : "–"}
+              </td>
+              <td>
+                <div className="flex items-center gap-1.5 text-xs"><ProgramStatusBadge status={t.program.status} /><DaysLeft daysLeft={t.program.daysLeft} late={t.program.late} status={t.program.status} /></div>
+                <div className="mt-1"><ProgramDates start={t.program.start} planned={t.program.planned} actual={t.program.actual} /></div>
               </td>
             </tr>
           ))}

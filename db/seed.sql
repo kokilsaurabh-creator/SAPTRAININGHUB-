@@ -71,3 +71,6 @@ insert into quizzes (id,topic_id,seq,title,covers,draw_basic,draw_advanced,time_
 ('SD-Q1','2.4',1,'Sales Settings Quiz 1','Docs 1–3',20,0,30,60,false),
 ('SD-Q2','2.4',2,'Sales Settings Quiz 2','Docs 1–3',0,20,null,60,false)
 on conflict (id) do nothing;
+
+-- Topics required for programme completion
+update topics set required_for_completion = true where id in ('1.1','2.1','2.2');

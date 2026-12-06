@@ -17,6 +17,9 @@ export async function GET() {
   if (!isStaff(u) || u.must_change_password) return Response.json({ error: "Not allowed" }, { status: 403 });
   await sweepExpired();
   const sql = db();
+  const trainees = await sql`select u.code, u.name, m.name as mentor, u.joined_on, u.program_start_date, u.planned_end_date, u.actual_end_date,
+      u.status, u.status_note, u.active, (u.planned_end_date - (now() at time zone 'Asia/Kolkata')::date)::int as days_left
+    from users u left join users m on m.id = u.mentor_id where u.role = 'trainee' order by u.code`;
   const [attempts, progress] = await Promise.all([
     sql`select u.code, u.name, t.id as topic_id, t.title as topic, q.id as quiz_id, q.title as quiz, a.started_at, a.submitted_at, a.status,
           a.total_points, a.auto_points, a.max_points, r.name as reviewer, a.feedback,
@@ -84,7 +87,31 @@ export async function GET() {
       started: ist(p.started_at), learn: ist(p.learn_done_at), done: ist(p.done_at), by: p.done_by, note: p.mentor_note,
     });
   }
-  for (const s of [s1, s2]) {
+  const LABEL: Record<string, string> = { on_track: "On track", needs_support: "Needs support", on_hold: "On hold", extended: "Extended", completed: "Completed", exited: "Exited" };
+  const s3 = wb.addWorksheet("Trainees", { views: [{ state: "frozen", ySplit: 1 }] });
+  s3.columns = [
+    { header: "Trainee code", key: "code", width: 14 },
+    { header: "Name", key: "name", width: 24 },
+    { header: "Mentor", key: "mentor", width: 20 },
+    { header: "Programme start", key: "start", width: 16, style: { numFmt: "d mmm yyyy" } },
+    { header: "Planned end", key: "planned", width: 14, style: { numFmt: "d mmm yyyy" } },
+    { header: "Actual end", key: "actual", width: 14, style: { numFmt: "d mmm yyyy" } },
+    { header: "Days left", key: "left", width: 10 },
+    { header: "Late", key: "late", width: 7 },
+    { header: "Status", key: "status", width: 15 },
+    { header: "Status note", key: "note", width: 40 },
+    { header: "Active login", key: "active", width: 12 },
+  ];
+  for (const t of trainees) {
+    const closed = t.status === "completed" || t.status === "exited";
+    const left = closed || t.days_left === null ? null : Number(t.days_left);
+    s3.addRow({
+      code: t.code, name: t.name, mentor: t.mentor, start: t.program_start_date, planned: t.planned_end_date, actual: t.actual_end_date,
+      left, late: left !== null && left < 0 && t.status !== "on_hold" ? "Yes" : "", status: LABEL[t.status] ?? t.status, note: t.status_note,
+      active: t.active ? "Yes" : "No",
+    });
+  }
+  for (const s of [s1, s2, s3]) {
     const h = s.getRow(1);
     h.font = { bold: true, color: { argb: "FFFFFFFF" } };
     h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4F46E5" } };
