@@ -82,3 +82,21 @@ This guide shows mentors how to run the training in the SAP Training Hub: unlock
 
 1. Click **Export results** in the left menu.
 2. An Excel file downloads with three sheets: **Attempts** (scores and feedback), **Topic progress** and **Trainees** (programme dates and status).
+3. Admins also get a **Mentor attempts** sheet with mentors' own quiz results. Mentor attempts never appear in the trainee sheets.
+
+## Taking quizzes yourself
+
+Every mentor can learn in the hub with their own login – no second account is needed. An admin acts as your mentor.
+
+| What you do | What the admin does |
+|---|---|
+| Open topics and mark material done | Moves you to Prove or marks your topic done |
+| Requests each quiz in order | Unlocks your quiz (and one retake) |
+| Takes the quiz under the same rules as trainees | Reviews and finalises your paper |
+
+1. Click **My learning** in the left menu. You see the same journey as a trainee: topics unlock by prerequisites and quizzes open in order. Course dates do not apply to you.
+2. Start a topic, open the material, mark it done (videos need a one-line takeaway) and click **Finish Learn**.
+3. In Prove, click **Request quiz**. Your request goes to the admins, not to other mentors.
+4. When an admin unlocks it, click **Start**. The paper is drawn at random, the timer runs if the quiz has one and every **Why?** box must be filled before you can submit.
+5. After you submit, wait for an admin to finalise. Your score then shows under **My results**.
+6. You cannot unlock, review or finalise your own attempts or another mentor's – only admins can. Your attempts never show on trainee screens, trainee lists or late flags.

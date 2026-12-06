@@ -1,20 +1,25 @@
 "use server";
 import { db, num } from "@/lib/db";
-import { STAFF, requireAction } from "@/lib/auth";
+import { STAFF, requireAction, type SessionUser } from "@/lib/auth";
 import { act, UserError } from "@/lib/action";
 import { refresh } from "@/lib/revalidate";
 import type { Snapshot } from "@/lib/quiz";
 import { changeProgramStatus, checkCompletion } from "@/lib/program";
 
-async function trainee(id: string) {
-  const [t] = await db()`select id from users where id = ${id} and role = 'trainee'`;
-  if (!t) throw new UserError("Trainee not found.");
+/** Staff may act on trainees; a mentor's own learning (quizzes, topics, reviews) is handled by admins only. */
+async function trainee(id: string, me: SessionUser) {
+  const [t] = await db()`select id, role from users where id = ${id} and role in ('trainee', 'mentor')`;
+  if (!t) throw new UserError("Learner not found.");
+  if (t.role === "mentor") {
+    if (me.role !== "admin") throw new UserError("Only an admin can act on a mentor's learning.");
+    if (t.id === me.id) throw new UserError("You cannot approve your own learning.");
+  }
 }
 
 export async function unlockQuiz(userId: string, quizId: string) {
   return act(async () => {
     const me = await requireAction(STAFF);
-    await trainee(userId);
+    await trainee(userId, me);
     const sql = db();
     const [q] = await sql`select id from quizzes where id = ${quizId}`;
     if (!q) throw new UserError("Quiz not found.");
@@ -34,8 +39,8 @@ export async function unlockQuiz(userId: string, quizId: string) {
 
 export async function moveToProve(userId: string, topicId: string) {
   return act(async () => {
-    await requireAction(STAFF);
-    await trainee(userId);
+    const me = await requireAction(STAFF);
+    await trainee(userId, me);
     const sql = db();
     await sql`insert into topic_status (user_id, topic_id, status, started_at, learn_done_at) values (${userId}, ${topicId}, 'prove', now(), now())
       on conflict (user_id, topic_id) do update set status = 'prove', learn_done_at = coalesce(topic_status.learn_done_at, now())
@@ -47,7 +52,7 @@ export async function moveToProve(userId: string, topicId: string) {
 export async function markTopicDone(userId: string, topicId: string, fd: FormData) {
   return act(async () => {
     const me = await requireAction(STAFF);
-    await trainee(userId);
+    await trainee(userId, me);
     const note = String(fd.get("note") ?? "").trim().slice(0, 1000) || null;
     await db()`insert into topic_status (user_id, topic_id, status, started_at, learn_done_at, done_at, done_by, mentor_note)
       values (${userId}, ${topicId}, 'done', now(), now(), now(), ${me.id}, ${note})
@@ -61,7 +66,8 @@ export async function markTopicDone(userId: string, topicId: string, fd: FormDat
 
 export async function reopenTopic(userId: string, topicId: string) {
   return act(async () => {
-    await requireAction(STAFF);
+    const me = await requireAction(STAFF);
+    await trainee(userId, me);
     await db()`update topic_status set status = 'prove', done_at = null, done_by = null where user_id = ${userId} and topic_id = ${topicId} and status = 'done'`;
     refresh();
   });
@@ -73,8 +79,9 @@ export async function saveReview(attemptId: string, finalise: boolean, fd: FormD
   return act(async () => {
     const me = await requireAction(STAFF);
     const sql = db();
-    const [a] = await sql`select status from attempts where id = ${attemptId}`;
+    const [a] = await sql`select status, user_id from attempts where id = ${attemptId}`;
     if (!a) throw new UserError("Attempt not found.");
+    await trainee(a.user_id, me);
     if (a.status === "in_progress") throw new UserError("The trainee has not submitted yet.");
     const items = await sql`select position, snapshot, auto_points from attempt_items where attempt_id = ${attemptId} order by position`;
     const missing: number[] = [];

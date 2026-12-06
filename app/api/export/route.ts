@@ -22,7 +22,7 @@ export async function GET() {
     from users u left join users m on m.id = u.mentor_id where u.role = 'trainee' order by u.code`;
   const [attempts, progress] = await Promise.all([
     sql`select u.code, u.name, t.id as topic_id, t.title as topic, q.id as quiz_id, q.title as quiz, a.started_at, a.submitted_at, a.status,
-          a.total_points, a.auto_points, a.max_points, r.name as reviewer, a.feedback,
+          a.learner_role, a.total_points, a.auto_points, a.max_points, r.name as reviewer, a.feedback,
           (a.status = 'graded' and a.id = (select g.id from attempts g where g.user_id = a.user_id and g.quiz_id = a.quiz_id and g.status = 'graded'
             order by g.submitted_at desc nulls last, g.started_at desc limit 1)) as counts
         from attempts a join users u on u.id = a.user_id join quizzes q on q.id = a.quiz_id join topics t on t.id = q.topic_id
@@ -38,9 +38,8 @@ export async function GET() {
   wb.creator = "SAP Training Hub – Expound Technivo";
   wb.created = new Date();
 
-  const s1 = wb.addWorksheet("Attempts", { views: [{ state: "frozen", ySplit: 1 }] });
-  s1.columns = [
-    { header: "Trainee code", key: "code", width: 14 },
+  const attemptColumns = (who: string): Partial<ExcelJS.Column>[] => [
+    { header: `${who} code`, key: "code", width: 14 },
     { header: "Name", key: "name", width: 24 },
     { header: "Topic", key: "topic", width: 34 },
     { header: "Quiz", key: "quiz", width: 40 },
@@ -54,11 +53,18 @@ export async function GET() {
     { header: "Reviewer", key: "reviewer", width: 20 },
     { header: "Feedback", key: "feedback", width: 50 },
   ];
+  const s1 = wb.addWorksheet("Attempts", { views: [{ state: "frozen", ySplit: 1 }] });
+  s1.columns = attemptColumns("Trainee");
+  // Mentors' own attempts go to a separate sheet, for admins only.
+  const sM = u.role === "admin" ? wb.addWorksheet("Mentor attempts", { views: [{ state: "frozen", ySplit: 1 }] }) : null;
+  if (sM) sM.columns = attemptColumns("Mentor");
   for (const a of attempts) {
+    const sheet = a.learner_role === "mentor" ? sM : s1;
+    if (!sheet) continue;
     const graded = a.status === "graded";
     const score = graded ? num(a.total_points) : null;
     const max = num(a.max_points);
-    s1.addRow({
+    sheet.addRow({
       code: a.code, name: a.name, topic: `${a.topic_id} ${a.topic}`, quiz: a.quiz,
       started: ist(a.started_at), submitted: ist(a.submitted_at),
       status: a.status === "in_progress" ? "In progress" : graded ? "Graded" : "Submitted",
@@ -111,7 +117,7 @@ export async function GET() {
       active: t.active ? "Yes" : "No",
     });
   }
-  for (const s of [s1, s2, s3]) {
+  for (const s of [s1, s2, s3, ...(sM ? [sM] : [])]) {
     const h = s.getRow(1);
     h.font = { bold: true, color: { argb: "FFFFFFFF" } };
     h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF4F46E5" } };

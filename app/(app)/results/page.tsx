@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TRAINEE, requirePage } from "@/lib/auth";
+import { LEARNER, requirePage } from "@/lib/auth";
 import { db, num } from "@/lib/db";
 import { sweepExpired } from "@/lib/quiz";
 import { fmtDateTime, fmtNum, pct } from "@/lib/format";
@@ -8,7 +8,7 @@ import { Empty, PageHeader } from "@/components/ui";
 export const metadata = { title: "Results" };
 
 export default async function ResultsPage() {
-  const u = await requirePage(TRAINEE);
+  const u = await requirePage(LEARNER);
   await sweepExpired();
   // Only total, max and feedback for graded attempts – never per-item marks.
   const rows = await db()`select a.id, a.status, a.started_at, a.submitted_at, a.feedback,

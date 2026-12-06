@@ -147,8 +147,9 @@ export async function startAttempt(userId: string, quizId: string): Promise<stri
   const limit = numOrNull(q.time_limit_min);
   try {
     await sql.transaction([
-      sql`insert into attempts (id, user_id, quiz_id, started_at, deadline_at, status, max_points)
-          values (${id}, ${userId}, ${quizId}, now(), case when ${limit}::int is null then null else now() + make_interval(mins => ${limit}::int) end, 'in_progress', ${max})`,
+      sql`insert into attempts (id, user_id, quiz_id, started_at, deadline_at, status, max_points, learner_role)
+          values (${id}, ${userId}, ${quizId}, now(), case when ${limit}::int is null then null else now() + make_interval(mins => ${limit}::int) end, 'in_progress', ${max},
+            (select case when role = 'mentor' then 'mentor' else 'trainee' end from users where id = ${userId}))`,
       sql`insert into attempt_items (attempt_id, position, question_id, snapshot)
           select ${id}, r.position, r.question_id, r.snapshot
           from jsonb_to_recordset(${JSON.stringify(items)}::jsonb) as r(position int, question_id text, snapshot jsonb)`,

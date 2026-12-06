@@ -54,6 +54,15 @@ export default function Sidebar({ role, name, code, logout }: { role: string; na
               ],
             }]
           : []),
+        ...(role === "mentor"
+          ? [{
+              title: "My learning",
+              items: [
+                { href: "/learn", label: "My learning", icon: "path" },
+                { href: "/results", label: "My results", icon: "results" },
+              ],
+            }]
+          : []),
         { title: "Segments", items: [{ href: "#", label: "Performance", icon: "perf", disabled: true, note: "Coming soon" }] },
         { items: [{ href: "/help", label: "Help", icon: "help" }, { href: "/guide", label: "Programme guide", icon: "guide" }, { href: "/account", label: "Account", icon: "account" }] },
       ]

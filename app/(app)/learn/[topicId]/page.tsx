@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TRAINEE, requirePage } from "@/lib/auth";
+import { LEARNER, requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { loadPath } from "@/lib/progress";
 import { sweepExpired, traineeQuizzes } from "@/lib/quiz";
@@ -16,7 +16,7 @@ import { finishLearn, startTopic } from "../actions";
 const GROUPS: [string, string][] = [["video", "Videos"], ["reading", "Reading"], ["quickref", "Quick references"], ["link", "Links"]];
 
 export default async function TopicPage({ params }: { params: Promise<{ topicId: string }> }) {
-  const u = await requirePage(TRAINEE);
+  const u = await requirePage(LEARNER);
   await sweepExpired();
   const id = decodeURIComponent((await params).topicId);
   const path = await loadPath(u.id);

@@ -11,7 +11,7 @@ import { saveReview } from "../../actions";
 export const metadata = { title: "Review attempt" };
 
 export default async function ReviewPage({ params }: { params: Promise<{ attemptId: string }> }) {
-  await requirePage(STAFF);
+  const me = await requirePage(STAFF);
   await sweepExpired();
   const { attemptId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(attemptId)) notFound();
@@ -19,6 +19,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ attempt
   const [a] = await sql`select a.*, u.name, u.code, q.title, r.name as reviewer from attempts a join users u on u.id = a.user_id
     join quizzes q on q.id = a.quiz_id left join users r on r.id = a.reviewed_by where a.id = ${attemptId}`;
   if (!a) notFound();
+  // A mentor's own attempts are reviewed by admins only, never by the mentor or another mentor.
+  if (a.learner_role === "mentor" && (me.role !== "admin" || a.user_id === me.id)) notFound();
   if (a.status === "in_progress") {
     return (
       <div>

@@ -52,3 +52,5 @@ export async function requireAction(roles?: Role[], opts?: { allowMustChange?: b
 export const STAFF: Role[] = ["admin", "mentor"];
 export const ADMIN: Role[] = ["admin"];
 export const TRAINEE: Role[] = ["trainee"];
+/** Who can use the learner screens (/learn, quizzes, /results): trainees and mentors. */
+export const LEARNER: Role[] = ["trainee", "mentor"];

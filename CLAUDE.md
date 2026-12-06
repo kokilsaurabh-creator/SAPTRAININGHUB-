@@ -48,10 +48,16 @@ Environment variables: `DATABASE_URL` (Neon pooled connection string), `SESSION_
 | Role | Can do |
 |---|---|
 | `trainee` | See own path, open material, mark material done, finish Learn, request quizzes, take quizzes, see own results once released |
-| `mentor` | Everything on all trainees: unlock quizzes and grant retakes, review and finalise attempts, mark Learn/topic done, view progress, export results |
+| `mentor` | Everything on all trainees: unlock quizzes and grant retakes, review and finalise attempts, mark Learn/topic done, view progress, export results. Also learns with the same login ("My learning": `/learn`, quizzes, `/results`), with admins as their approver |
 | `admin` | Mentor rights + manage users, topics, materials, quizzes, import questions |
 
 All staff see all trainees (small team). `users.mentor_id` gives a "My trainees" filter.
+
+Mentors as learners (no extra account; every mentor can learn):
+
+- Sidebar group "My learning" (My learning → `/learn`, My results → `/results`) for mentors. Same learner screens as trainees; topic locks and quiz order apply; course dates (programme start/end, status, late) do not.
+- Approver = admins only. For a mentor's quiz requests, unlocks, retakes, Move to Prove / mark done, review and Finalise, only an admin can act; a mentor can never act on their own or another mentor's learning (checked in every mentor action and on the review and learner detail pages).
+- `attempts.learner_role` (`trainee|mentor`, migration `db/migrations-003-mentor-learners.sql`, folded into `schema.sql`) is set on Start from the user's role. Trainee lists, late flags, the mentor overview tiles/tables and the Attempts export sheet show trainees only. Admins see a "Mentors" section on `/mentor` (mentor requests, mentor attempts to finalise, mentor progress with a link to `/mentor/trainees/[id]`, which hides the programme card for mentors) and a "Mentor attempts" export sheet. Mentor attempts never appear on trainee screens.
 
 ## 5. Who owns which data
 
@@ -128,6 +134,7 @@ Marking:
 - Results are **not shown automatically**: the trainee sees "Submitted – your mentor will share the result" until a mentor **finalises** the attempt (`status = graded`, `total_points`, `reviewed_by`, `reviewed_at`, optional feedback). An attempt with only choice questions still needs one click on Finalise.
 - After grading the trainee sees total score, max, percentage and mentor feedback only. Never correct answers or per-question marks (answers are discussed in the doubt session after the final attempt).
 - `pass_pct` is stored but not shown to trainees (pass marks not decided).
+- Mentors taking quizzes follow the same rules (random draw, timer, Why box required, results only after Finalise, one retake then another admin action); only admins approve them (section 4).
 - Retakes: for each trainee and quiz, the **latest graded attempt counts** (shown as "Counts" to staff, in the trainee's results and in the export). All attempts stay visible to staff.
 
 ## 9. Question import (Admin → Import questions)

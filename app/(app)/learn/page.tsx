@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TRAINEE, requirePage } from "@/lib/auth";
+import { LEARNER, requirePage } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { loadPath, type PathTopic } from "@/lib/progress";
 import { sweepExpired } from "@/lib/quiz";
@@ -37,7 +37,7 @@ const JOURNEY = [
 ];
 
 export default async function LearnPage() {
-  const u = await requirePage(TRAINEE);
+  const u = await requirePage(LEARNER);
   await sweepExpired();
   const sql = db();
   const [path, [counts]] = await Promise.all([
@@ -59,7 +59,7 @@ export default async function LearnPage() {
   const current =
     path.filter((t) => t.state === "learn" || t.state === "prove").sort((a, b) => (b.lastActivity ?? "").localeCompare(a.lastActivity ?? ""))[0] ?? firstOpen;
   const prog = programRow(counts);
-  const programStrip = prog.start || prog.planned ? (
+  const programStrip = u.role === "trainee" && (prog.start || prog.planned) ? (
     <div className={`mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border px-5 py-3 text-sm ${prog.late ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}`}>
       <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">Your programme</span>
       <span>Started <b>{fmtDate(prog.start)}</b></span>
@@ -168,6 +168,11 @@ export default async function LearnPage() {
         </>
       )}
 
+      {u.role === "mentor" && (
+        <p className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 px-5 py-3 text-sm text-indigo-800">
+          You are learning as a mentor. An admin unlocks your quizzes, marks your topics and finalises your results. Your attempts are kept separate from trainees&apos;.
+        </p>
+      )}
       {isNew && programStrip}
       <div className="mb-4 flex items-end justify-between">
         <div>

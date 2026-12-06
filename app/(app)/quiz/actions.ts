@@ -1,14 +1,14 @@
 "use server";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { TRAINEE, requireAction } from "@/lib/auth";
+import { LEARNER, requireAction } from "@/lib/auth";
 import { act, UserError } from "@/lib/action";
 import { startAttempt, submitAttempt, type Snapshot } from "@/lib/quiz";
 import { refresh } from "@/lib/revalidate";
 
 export async function requestQuiz(quizId: string) {
   return act(async () => {
-    const u = await requireAction(TRAINEE);
+    const u = await requireAction(LEARNER);
     const sql = db();
     const [q] = await sql`select q.id from quizzes q join topic_status s on s.topic_id = q.topic_id and s.user_id = ${u.id}
       where q.id = ${quizId} and q.active and s.status in ('prove','done')`;
@@ -27,7 +27,7 @@ export async function requestQuiz(quizId: string) {
 }
 
 export async function startQuiz(quizId: string) {
-  const u = await requireAction(TRAINEE);
+  const u = await requireAction(LEARNER);
   let id: string;
   try {
     id = await startAttempt(u.id, quizId);
@@ -51,7 +51,7 @@ async function ownOpenAttempt(userId: string, attemptId: string) {
 
 export async function saveAnswer(attemptId: string, position: number, answer: { selected?: string[]; written?: string; justify?: string }) {
   try {
-    const u = await requireAction(TRAINEE);
+    const u = await requireAction(LEARNER);
     await ownOpenAttempt(u.id, attemptId);
     const sql = db();
     const [item] = await sql`select snapshot from attempt_items where attempt_id = ${attemptId} and position = ${position}`;
@@ -73,7 +73,7 @@ export async function saveAnswer(attemptId: string, position: number, answer: { 
 }
 
 export async function submitQuiz(attemptId: string) {
-  const u = await requireAction(TRAINEE);
+  const u = await requireAction(LEARNER);
   const sql = db();
   const [a] = await sql`select id, status, (deadline_at is not null and now() >= deadline_at - interval '5 seconds') as time_up
     from attempts where id = ${attemptId} and user_id = ${u.id}`;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TRAINEE, requirePage } from "@/lib/auth";
+import { LEARNER, requirePage } from "@/lib/auth";
 import { db, num } from "@/lib/db";
 import { publicQuestion, sweepExpired, type Snapshot } from "@/lib/quiz";
 import { fmtDateTime, fmtNum, pct } from "@/lib/format";
@@ -10,7 +10,7 @@ import QuizRunner, { type RunnerItem } from "./QuizRunner";
 export const metadata = { title: "Quiz" };
 
 export default async function QuizPage({ params }: { params: Promise<{ attemptId: string }> }) {
-  const u = await requirePage(TRAINEE);
+  const u = await requirePage(LEARNER);
   await sweepExpired();
   const { attemptId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(attemptId)) notFound();

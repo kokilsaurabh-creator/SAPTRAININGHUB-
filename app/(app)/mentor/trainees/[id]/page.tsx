@@ -15,17 +15,20 @@ import { DaysLeft, ProgramStatusBadge } from "@/components/ProgramBadge";
 import { ActionForm, SubmitButton } from "@/components/forms";
 
 export default async function TraineeDetail({ params }: { params: Promise<{ id: string }> }) {
-  await requirePage(STAFF);
+  const me = await requirePage(STAFF);
   await sweepExpired();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const sql = db();
-  const [t] = await sql`select u.id, u.code, u.name, u.email, u.joined_on, u.active, m.name as mentor_name,
+  const [t] = await sql`select u.id, u.role, u.code, u.name, u.email, u.joined_on, u.active, m.name as mentor_name,
       to_char(u.program_start_date, 'YYYY-MM-DD') as p_start, to_char(u.planned_end_date, 'YYYY-MM-DD') as p_planned,
       to_char(u.actual_end_date, 'YYYY-MM-DD') as p_actual, u.status as p_status, u.status_note as p_note,
       (u.planned_end_date - (now() at time zone 'Asia/Kolkata')::date)::int as p_days_left
-    from users u left join users m on m.id = u.mentor_id where u.id = ${id} and u.role = 'trainee'`;
+    from users u left join users m on m.id = u.mentor_id where u.id = ${id} and u.role in ('trainee', 'mentor')`;
   if (!t) notFound();
+  // Mentors learning in the hub: only admins see and act on their progress; no programme dates.
+  const isMentor = t.role === "mentor";
+  if (isMentor && (me.role !== "admin" || t.id === me.id)) notFound();
   const prog = programRow(t);
   const history = await sql`select h.changed_at, h.old_status, h.new_status, h.paused_days, h.note, b.name as by_name
     from user_status_history h left join users b on b.id = h.changed_by where h.user_id = ${id} order by h.changed_at desc limit 20`;
@@ -50,12 +53,12 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
   return (
     <div>
       <PageHeader
-        back={{ href: "/mentor/trainees", label: "Trainees" }}
+        back={isMentor ? { href: "/mentor#mentors", label: "Overview" } : { href: "/mentor/trainees", label: "Trainees" }}
         title={t.name}
-        subtitle={<>{t.code} · Mentor: {t.mentor_name ?? "–"} · Joined {fmtDate(t.joined_on)}{!t.active && " · Inactive"}</>}
+        subtitle={isMentor ? <>{t.code} · Mentor learning in the hub · approvals by admins</> : <>{t.code} · Mentor: {t.mentor_name ?? "–"} · Joined {fmtDate(t.joined_on)}{!t.active && " · Inactive"}</>}
       />
 
-      <section className="mb-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+      {!isMentor && <section className="mb-8 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <div className="card card-pad">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2>Programme</h2>
@@ -100,7 +103,7 @@ export default async function TraineeDetail({ params }: { params: Promise<{ id: 
             </ul>
           )}
         </div>
-      </section>
+      </section>}
 
       <section className="mb-8">
         <h2 className="mb-3">Topics</h2>

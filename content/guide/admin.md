@@ -9,6 +9,7 @@ Admins have every mentor right, plus they manage users, content, quizzes and the
 | Sets quiz settings (questions drawn, time limit) | Quizzes become available |
 | Imports the question bank from Excel | Each trainee gets a fresh, random paper |
 | Grants second retakes | Trainee can attempt the quiz again |
+| Approves mentors' own learning (unlock, review, finalise, mark done) | Mentors take quizzes under **My learning** |
 
 ## How to add a user
 
@@ -55,3 +56,10 @@ Admins have every mentor right, plus they manage users, content, quizzes and the
 
 1. Open the trainee from **Trainees**.
 2. Under **Quiz access**, click **Grant retake**. Mentors can grant one retake; only admins can grant more.
+
+## How to approve a mentor's learning
+
+1. On the **Overview**, scroll to the **Mentors** section. It lists mentor quiz requests, mentor attempts to finalise and each mentor's current topic.
+2. Click **Unlock** for a request, or **Review** for a submitted attempt, and finalise it as you would for a trainee. Retakes follow the same rule: one retake, then a second needs another admin action.
+3. Click a mentor's name to move them to Prove or mark a topic done.
+4. Mentors can never approve their own attempts or another mentor's.

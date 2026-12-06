@@ -1,13 +1,13 @@
 "use server";
 import { db } from "@/lib/db";
-import { TRAINEE, requireAction } from "@/lib/auth";
+import { LEARNER, requireAction } from "@/lib/auth";
 import { act, UserError } from "@/lib/action";
 import { prereqsDone } from "@/lib/progress";
 import { refresh } from "@/lib/revalidate";
 
 export async function startTopic(topicId: string) {
   return act(async () => {
-    const u = await requireAction(TRAINEE);
+    const u = await requireAction(LEARNER);
     const sql = db();
     const [t] = await sql`select id from topics where id = ${topicId} and active`;
     if (!t) throw new UserError("Topic not found.");
@@ -20,7 +20,7 @@ export async function startTopic(topicId: string) {
 
 export async function markMaterial(materialId: string, takeaway: string) {
   return act(async () => {
-    const u = await requireAction(TRAINEE);
+    const u = await requireAction(LEARNER);
     const sql = db();
     const [m] = await sql`select m.type, m.url, s.status from materials m
       join topics t on t.id = m.topic_id and t.active
@@ -39,7 +39,7 @@ export async function markMaterial(materialId: string, takeaway: string) {
 
 export async function undoMaterial(materialId: string) {
   return act(async () => {
-    const u = await requireAction(TRAINEE);
+    const u = await requireAction(LEARNER);
     await db()`delete from material_progress where user_id = ${u.id} and material_id = ${materialId}`;
     refresh();
   });
@@ -47,7 +47,7 @@ export async function undoMaterial(materialId: string) {
 
 export async function finishLearn(topicId: string) {
   return act(async () => {
-    const u = await requireAction(TRAINEE);
+    const u = await requireAction(LEARNER);
     const sql = db();
     const [s] = await sql`select status from topic_status where user_id = ${u.id} and topic_id = ${topicId}`;
     if (!s || s.status !== "learn") throw new UserError("This topic is not in Learn.");
