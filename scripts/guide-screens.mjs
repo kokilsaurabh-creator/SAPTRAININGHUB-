@@ -16,7 +16,9 @@ try { ({ chromium } = require("playwright")); } catch {
 }
 
 const BASE = process.env.GUIDE_BASE_URL || "http://localhost:3000";
-const OUT = path.join(process.cwd(), "public", "guide");
+// GUIDE_OUT / GUIDE_SCALE let you capture sharper copies elsewhere (e.g. for a printed brochure).
+const OUT = process.env.GUIDE_OUT || path.join(process.cwd(), "public", "guide");
+const SCALE = Number(process.env.GUIDE_SCALE || 1);
 const sql = neon(process.env.DATABASE_URL);
 const VIEW = { width: 1280, height: 800 };
 let n = 0;
@@ -29,7 +31,7 @@ async function shot(target, name, opts = {}) {
 }
 
 async function login(browser, code, password) {
-  const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE });
   const p = await ctx.newPage();
   await p.goto(`${BASE}/login`);
   await p.fill("#code", code);
@@ -52,7 +54,7 @@ async function run() {
   try {
     /* ---------- Trainee: sign in, password, welcome ---------- */
     console.log("Trainee");
-    const lp = await (await browser.newContext({ viewport: VIEW })).newPage();
+    const lp = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: SCALE })).newPage();
     await lp.goto(`${BASE}/login`); await settle(lp);
     await shot(lp, "t-login");
     await lp.close();
@@ -191,7 +193,7 @@ async function run() {
     console.log("Removing demo data…");
     await clean(sql);
   }
-  console.log(`Done: ${n} screenshots in public/guide`);
+  console.log(`Done: ${n} screenshots in ${OUT}`);
 }
 
 run().catch(async (e) => {
